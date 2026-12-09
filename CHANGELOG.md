@@ -3,7 +3,7 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
-## 0.2.4 — unreleased
+## 0.2.4 — 2026-12-09
 
 No diagram that drew before draws differently, and none is compiled again after the update.
 
@@ -11,8 +11,7 @@ No diagram that drew before draws differently, and none is compiled again after 
   could not be made safe to show" and "Opening and ending tag mismatch". Writing `{}` in the cell
   is no longer needed. Reported in [issue #17](https://github.com/JackVinati/tikzjax-next/issues/17).
 - A block with more than one picture in it, two `\chemfig`s or two tikzpictures, is drawn as one
-  diagram, with the pictures where LaTeX would put them: side by side on one line, one under the
-  other after a blank line. It failed with the same card.
+  diagram, the pictures side by side in the order they come, where it failed with the same card.
 - A block that draws nothing, such as `\usepackage{chemfig}` over an empty document, says "TeX ran
   successfully but produced no diagram". It said that a file pgf had only looked for was not
   bundled, `tikzlibraryarrows.meta.code.tex`. A file TeX did go on to read and did not find is
