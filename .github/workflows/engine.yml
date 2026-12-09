@@ -198,9 +198,10 @@ jobs:
             console.log(`main.js ${main.toFixed(2)} MB, styles.css ${styles.toFixed(2)} MB`);
             // A ceiling, not a target. main.js is dominated by the base64 core dump; the honest
             // fix is a leaner dump, not shaving elsewhere, and this is here so that any OTHER
-            // growth is visible rather than lost in the noise.
-            if (main > 13) { console.error("main.js exceeded 13 MB"); process.exit(1); }
-            if (styles > 0.4) { console.error("styles.css exceeded 400 KB"); process.exit(1); }
+            // growth is visible rather than lost in the noise. styles.css holds every TeX face
+            // since 0.2.6, about 2 MB (internal/DECISIONS.md D45).
+            if (main > 11) { console.error("main.js exceeded 11 MB"); process.exit(1); }
+            if (styles > 2.2) { console.error("styles.css exceeded 2.2 MB"); process.exit(1); }
           '
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -4401,7 +4401,9 @@ With the run working, 0.6.0 reported what it finds in this code: one error and t
   styles.css is in all of these, because Obsidian loads it as a `<style>` element itself. What it
   costs, measured in headless Chromium on the stylesheet the build writes, 2,025 KB where the core
   faces made 194: parsing and applying it took 11.4 ms where it took 1.2, and 90 ms where it took
-  11 with the CPU slowed six times over, about a phone's, once per launch and per window. The
+  11 with the CPU slowed six times over, about a phone's: once per launch, and again in each
+  document Obsidian copies its stylesheets into, a pop-out, the editor of a canvas card, the page of
+  a PDF export, which before had the core faces alone unless a diagram had mounted. The
   original plugin parsed 4.8 MB of TrueType faces at every launch (upstream #111, #91, #74), which
   is what the split had avoided. main.js no longer carries the faces: 10.4 MB where it was 12.2, so
   what an install downloads is about the same.
@@ -4421,6 +4423,18 @@ With the run working, 0.6.0 reported what it finds in this code: one error and t
   cross-window `instanceOf`, since the zoom view can open in a pop-out.
 
 With these, 0.6.0 reports nothing, and 0.4.2 what it reported before.
+
+Two reviewers went over this second form before the release, reading Obsidian 1.15.1's app.js for
+where styles.css goes. It reaches every document the `<style>` element did, and some more. They
+found that the Engine workflow's size check still failed a styles.css over 400 KB; its ceilings are
+2.2 MB for styles.css and 11 MB for main.js now. They found that the exports read the text of every
+rule of every stylesheet, once for each diagram a note finalized; a rule is now picked by its kind
+before its text is read, 152 faces in 6 ms in headless Chromium, and once for the whole note. And
+that the cost above is paid in more documents than the first account said, now corrected. Left as
+it is: Obsidian reads a plugin's styles.css after its onload, so a diagram measured in that moment,
+after enabling the plugin with a note open, would be measured before its faces exist; the core
+faces had the same gap before, and a fix that waited for the faces by name could, on an engine
+that names them differently, keep every diagram from being measured at all.
 
 ---
 

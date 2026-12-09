@@ -12,7 +12,8 @@
  *
  * What it costs, measured in headless Chromium on the stylesheet this writes (2,025 KB against
  * 194 KB): 11.4 ms to parse and apply it where the core faces alone took 1.2 ms, and 90 ms against
- * 11 ms with the CPU slowed six times over, about a phone's. Once per launch and per window. The
+ * 11 ms with the CPU slowed six times over, about a phone's. Once per launch, and again in each
+ * document Obsidian copies its stylesheets into: a pop-out, a canvas card's editor, a PDF export. The
  * original plugin parsed 4,791,337 bytes of TrueType faces at every launch (upstream #111, #91,
  * #74). main.js no longer carries the faces, so it is 1.9 MB smaller, and what an install
  * downloads is about the same.

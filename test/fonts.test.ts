@@ -13,6 +13,22 @@ import { readText } from './support/read-text';
 const FACE = (family: string) =>
 	`@font-face { font-family: ${family}; src: url("data:font/woff2;base64,AAAA") format("woff2"); font-display: block; }`;
 
+/** A rule as the CSSOM has it: a @font-face is a CSSFontFaceRule, anything else another kind. */
+class CSSFontFaceRule {
+	readonly cssText: string;
+	constructor(cssText: string) {
+		this.cssText = cssText;
+	}
+}
+class CSSStyleRule {
+	readonly cssText: string;
+	constructor(cssText: string) {
+		this.cssText = cssText;
+	}
+}
+const rule = (cssText: string) =>
+	cssText.startsWith('@font-face') ? new CSSFontFaceRule(cssText) : new CSSStyleRule(cssText);
+
 /** A document whose stylesheets hold these rules, one of them a sheet that refuses to be read. */
 function documentWith(...sheets: (string[] | 'unreadable')[]): Document {
 	const styleSheets = sheets.map((rules) =>
@@ -22,7 +38,7 @@ function documentWith(...sheets: (string[] | 'unreadable')[]): Document {
 						throw new DOMException('Cannot access rules', 'SecurityError');
 					},
 				}
-			: { cssRules: rules.map((cssText) => ({ cssText })) },
+			: { cssRules: rules.map(rule) },
 	);
 	return { styleSheets } as unknown as Document;
 }

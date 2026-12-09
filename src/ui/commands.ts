@@ -207,6 +207,8 @@ async function finalizeNote(app: App, file: TFile, deps: CommandDeps): Promise<v
 	/** `index` is the block's place among `spans`: which block the attachment was rendered from. */
 	const written: { index: number; source: string; name: string }[] = [];
 
+	// Read once for the whole note: every diagram picks its faces out of the same rules.
+	const fontCss = deps.fontCss();
 	try {
 		for (let index = 0; index < spans.length; index++) {
 			const span = spans[index];
@@ -218,7 +220,7 @@ async function finalizeNote(app: App, file: TFile, deps: CommandDeps): Promise<v
 				ink: EXPORT_INK,
 				paper: EXPORT_PAPER,
 				opaque: true,
-				fontCss: deps.fontCss(),
+				fontCss,
 			});
 
 			const path = await app.fileManager.getAvailablePathForAttachment(

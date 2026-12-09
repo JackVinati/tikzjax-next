@@ -21,9 +21,11 @@ export function documentFontCss(doc: Document): string {
 			continue;
 		}
 		for (const rule of Array.from(list)) {
-			// By its text rather than `instanceof CSSFontFaceRule`: a pop-out's rules are another
-			// window's, and its CSSFontFaceRule is another constructor.
-			if (rule.cssText.trimStart().toLowerCase().startsWith('@font-face')) rules.push(rule.cssText);
+			// By its constructor's name rather than `instanceof CSSFontFaceRule`, which is another
+			// window's constructor in a pop-out; and before its text, which the engine makes for
+			// every rule asked, and the stylesheets of the app, the theme and other plugins hold
+			// thousands that are not faces.
+			if (rule.constructor.name === 'CSSFontFaceRule') rules.push(rule.cssText);
 		}
 	}
 	return rules.join('\n');

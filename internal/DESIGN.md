@@ -973,7 +973,7 @@ golden          RUN_GOLDEN=1 vitest run
 build           esbuild production
 engine-guard    sha256sum -c vendor/CHECKSUMS
 patch-guard     every worker patch matched EXACTLY ONCE (0 or 2+ fails the build)
-size-guard      main.js < 8 MB; after Phase 1, styles.css < 400 KB
+size-guard      main.js < 8 MB; after Phase 1, styles.css < 400 KB (since 0.2.6, D45: main.js < 11 MB, styles.css < 2.2 MB, with every face in styles.css)
 version-guard   tag == manifest.version == a versions.json entry
 ```
 
@@ -1120,7 +1120,7 @@ Note what Phase 0 deliberately does **not** fix: `outerHTML` assignment survives
 
 esbuild 0.28 `context()` + `with {type:'text'}` + `minify`; TS 5.9 strict; ESLint 10 flat + obsidianmd; vitest + the fixture corpus; CI + release workflows; `versions.json` repaired; truthful `minAppVersion`; dead deps removed; lockfile regenerated at v3. Build-time worker extraction with SHA + exactly-one-match asserts; **patches P0, P1, P2, P2b** gated on byte-identical corpus output, and the **module-147 re-splice** that makes them actually reach the code Phases 1-3 run (§4.4) — without it the memory acceptance below is unobservable. **styles.css split**: 12 core faces stay; the other 128 become a cold string injected per-`Document` on first **mount** — not on first *render*. The distinction is load-bearing: an L1/L2/L3 hit mounts without rendering, and an export popup mounts cached diagrams almost exclusively, so keying injection on render would ship PDFs with fallback glyphs. The injection point is `mount.ts`, guarded by a `WeakSet<Document>`, and it is covered by the golden gate "every `font-family` the pipeline emits is defined in the shipped font CSS".
 
-**Acceptance:** corpus byte-identical before/after; `main.js` < 8 MB and `styles.css` < 400 KB in CI; peak worker memory per render drops by ≥ 68 MiB (measured in the debug panel); `npm ci` works. **Closes:** part of #3 #7 #111 #91 #5. Regression-guards the three already-resolved items the "fixed" partition carries but no phase otherwise touches — **#2** (soft-hyphen glyph remap) and **#60/#61** (cmmib5 metrics) become golden fixtures here, which is the only thing that stops an E1 rebuild from silently undoing them.
+**Acceptance:** corpus byte-identical before/after; `main.js` < 8 MB and `styles.css` < 400 KB in CI (since 0.2.6, D45: styles.css holds every face, < 2.2 MB); peak worker memory per render drops by ≥ 68 MiB (measured in the debug panel); `npm ci` works. **Closes:** part of #3 #7 #111 #91 #5. Regression-guards the three already-resolved items the "fixed" partition carries but no phase otherwise touches — **#2** (soft-hyphen glyph remap) and **#60/#61** (cmmib5 metrics) become golden fixtures here, which is the only thing that stops an E1 rebuild from silently undoing them.
 
 ### Phase 2 — Own the block · 8-10 d · v0.8.0
 
