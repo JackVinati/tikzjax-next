@@ -4258,8 +4258,10 @@ own, so two `\chemfig`s in a block, or two tikzpictures, came out as two documen
 other, which the plugin's parser refuses. Every root of a page has the same opening tag, the page's
 size and a viewBox from its top left corner, and TeX has placed each picture in that frame where it
 set it. `engine-src/roots.ts` joins roots that have only white space between them into the first,
-so each picture keeps its place, side by side or one under the other as LaTeX would print them, and
-the plugin frames what was drawn as it does for one picture. Text TeX sets outside any picture is
+so each picture keeps its place, and the plugin frames what was drawn as it does for one picture.
+The places are side by side, in the order the pictures come: the document is set by `standalone`,
+which puts a diagram in one box, so a blank line between two pictures does not start a new line,
+as the `two-pictures` fixture, drawn in headless Chromium, shows. Text TeX sets outside any picture is
 HTML in dvi2html's output, which no SVG holds, and a block with some still fails as before. The worker
 joins them, and smoke.mjs and verify-golden.mjs do too, so the references are what the worker sends.
 

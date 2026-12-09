@@ -1,4 +1,4 @@
 {
   "dataset": { "texPackages": { "chemfig": "" } },
-  "note": "Three pictures at the outermost level: two tikzpictures on one line and a \\chemfig under them. dvi2html writes each as a root <svg> of its own, which is not one document; the worker joins them into the first, each where TeX set it (engine-src/roots.ts, D43)."
+  "note": "Three pictures at the outermost level: two tikzpictures, then a \\chemfig after a blank line, which standalone sets on the same line. dvi2html writes each as a root <svg> of its own, which is not one document; the worker joins them into the first, each where TeX set it (engine-src/roots.ts, D43)."
 }

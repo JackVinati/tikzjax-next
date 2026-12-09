@@ -8,10 +8,10 @@
  *
  * Every root dvi2html writes for a page opens with the same tag: the page's size, and a viewBox
  * that puts the page's top left corner at -72 -72 (scripts/dvi2html-patch.mjs). What is inside is
- * placed in that frame by TeX, at the point of the page where it set the picture, side by side on a
- * line or one under the other, as LaTeX would print them. So the roots are joined by taking out each
- * `</svg>` that is followed, with only white space between, by an opening tag identical to the
- * first: every picture keeps its place, in one root, and the plugin frames what was drawn as it
+ * placed in that frame by TeX, at the point of the page where it set the picture: side by side, in
+ * the order they come, since standalone sets a diagram in one box. So the roots are joined by taking
+ * out each `</svg>` that is followed, with only white space between, by an opening tag identical to
+ * the first: every picture keeps its place, in one root, and the plugin frames what was drawn as it
  * does for one picture.
  *
  * Only roots with nothing but white space between them are joined. Text TeX set outside any picture
