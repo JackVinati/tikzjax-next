@@ -4304,7 +4304,53 @@ Issues #15 and #16, θ shown as μ and ′ as 0, name plugin version 0.5.2, whic
 TikZJax plugin's. This engine draws both diagrams with the right glyphs, cmmi10 U+F0B5 for θ and
 cmsy7 U+F030 for ′. The original's dvi2html puts θ, character 18, at U+00B5, MICRO SIGN, and ′,
 character 48, at U+0030, so a fallback font shows exactly µ and 0, which these PUA codepoints could
-not look like. Nothing was changed for them.
+not look like. Nothing was changed for them. (The version was a slip in the form, and the reading
+of the codes was right but its conclusion was not: see D44.)
+
+---
+
+## D44 — The previous plugin's cache, read with the previous plugin's character codes
+
+**Date of record: 2026-12-09.** The reporter of #15 and #16 corrected the version to 0.2.3 and
+attached a screenshot from TikZJax Next. θ showed as µ and ′ as 0, in the shipped faces, and
+deleting a line of the block or putting a space before `\theta` drew it right.
+
+Those diagrams were not drawn by this engine. The L3 read-through (DESIGN.md §8.3) takes a diagram
+the original plugin had rendered from its cache, runs it through the pipeline and stores it, so
+that a vault does not recompile on the move. The original's dvi2html (its vendored tikzjax.js,
+`git show adcc6d4^:tikzjax.js`, putText) wrote character c of a TeX font at a code of Latin-1: c
+itself for 33 to 126, 161 + c below 10, 173 + c - 10 up to 19, U+2219 for 20, 184 + c - 21 up to 32
+and 196 for 127, with fonts that had their glyphs there. This engine's dvi2html writes BaKoMa's
+private-use code, U+F000 above those, and the shipped faces have their glyphs there and, under
+Unicode, at the code for the glyph's name. So an imported diagram drew its letters and digits right
+by the second mapping, and almost everything else wrong: θ (cmmi10, 18) at 181, MICRO SIGN, where
+no face here has it, so the platform's µ; ′ (cmsy7, 48) at the code of 0, which cmsy7 has no glyph
+for, so a fallback 0; Ω at 173 nothing; the minus sign at 161 ¡. Rendered in headless Chromium with
+the shipped faces, each of these shows as said. Editing the block changed its key, so it was no
+longer in the old cache and was compiled here, right. The import is on by default, so this is every
+user who came from the original plugin, on every imported diagram with a symbol in it.
+
+`src/cache/legacy-glyphs.ts` moves the characters of every `<text>` of an artifact whose origin is
+`legacy-import` back to TeX's character and on to the code this dvi2html writes for it: BaKoMa's,
+or, for the few characters where dvi2html's own table has another, the table's (fi and fl at U+FB01
+and U+FB02 in 48 text faces, two characters each in cmtex and cmvtt10, one in msbm). 172 is read as
+173, since this pipeline's `entities` stage, carried over from the original, had moved 173 there in
+the diagrams already stored, and the old mapping writes nothing at 172. It is applied where a block
+takes an artifact from the cache: a record read from the old cache is moved before the pipeline, and
+one an earlier release imported and stored is repaired and stored again, once; and by
+`standaloneMarkup`, so Copy SVG and the other commands hand out a stored one repaired before any
+mount. Every code it writes is outside what it reads, so it changes nothing a second time, and a
+diagram this engine rendered is never passed to it. Nothing is compiled again, and `OUTPUT_REVISION`
+and `PIPELINE_REVISION` do not move: the module is outside `src/svg/`, and no template this engine
+made changes.
+
+`test/dvi2html-patch.test.ts` holds it to the converter: for every face dvi2html has metrics for,
+each of its characters written as the original wrote it and moved comes out at the code the patched
+dvi2html writes, 112 faces. D43's reading, that the original plugin drew #15's diagram, was wrong
+by one step: its codes were in the diagram, but TikZJax Next had drawn it, from the old cache.
+
+For users until the release: turn off "Reuse the previous plugin's cache" and press Clear next to
+"Cached diagrams"; the diagrams compile again here.
 
 ---
 

@@ -3,6 +3,7 @@ import { Buffer } from 'buffer/';
 import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { dvi2htmlPatch, patchDvi2html, PICTURE_MARKERS_SHAPE } from '../scripts/dvi2html-patch.mjs';
+import { currentCode, legacyCharacter } from '../src/cache/legacy-glyphs';
 
 /*
  * dvi2html loses a diagram over a character it could draw, in two ways, and the build patches both
@@ -343,4 +344,39 @@ describe('the dvi2html picture-marker patch', () => {
 			'expected exactly one putSVG picture-marker count',
 		);
 	});
+});
+
+/**
+ * Character c as the previous plugin's dvi2html wrote it, from its putText, in the tikzjax.js it
+ * vendored (git show adcc6d4^:tikzjax.js): 161 + c below 10, 173 + c - 10 up to 19, U+2219 for 20,
+ * 184 + c - 21 up to 32, 196 for 127, c itself otherwise.
+ */
+const previousCode = (c: number): number =>
+	c <= 9
+		? 161 + c
+		: c <= 19
+			? 173 + c - 10
+			: c === 20
+				? 0x2219
+				: c <= 32
+					? 184 + c - 21
+					: c === 127
+						? 196
+						: c;
+
+describe("the previous plugin's codes, moved to this one's (src/cache/legacy-glyphs.ts)", () => {
+	it('reads back every character the previous plugin could write', () => {
+		for (let c = 0; c <= 127; c++) expect(legacyCharacter(previousCode(c))).toBe(c);
+	});
+
+	it.each(KNOWN)(
+		'moves every character %s has metrics for to the code the patched dvi2html writes',
+		async (font) => {
+			const characters = charactersOf(tfmData(font)).filter((c) => c <= 127);
+			const drawn = codepoints(await draw(patched, dviSetting(font, characters)));
+			expect(characters.map((c) => currentCode(font, legacyCharacter(previousCode(c)) ?? -1))).toEqual(
+				drawn,
+			);
+		},
+	);
 });

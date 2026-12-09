@@ -1680,3 +1680,58 @@ describe('what a block reports when it comes to rest', () => {
 		expect(reports[0]?.timings).toMatchObject({ waitedMs: 0, edit });
 	});
 });
+
+describe("a diagram taken from the previous plugin's cache", () => {
+	/**
+	 * Its characters are at the previous plugin's codes: θ in cmmi10 at 181, MICRO SIGN, where this
+	 * plugin's faces have µ, so it showed µ (issues #15, #16; cache/legacy-glyphs.ts).
+	 */
+	const OLD =
+		'<svg xmlns="http://www.w3.org/2000/svg" width="100pt" height="50pt" viewBox="-72 -72 100 50">' +
+		'<g><text x="0" y="0" font-family="cmmi10" font-size="10" fill="black">µ</text></g></svg>';
+
+	/** fakeCache, with the artifact found in `tier` on the lookup that follows an L1 miss. */
+	const fromTier = (stored: Artifact, tier: 'l2' | 'l3') =>
+		Object.assign(fakeCache(), { lookup: () => Promise.resolve({ artifact: stored, tier }) });
+
+	it('is repaired from the cache, without a compile, and stored repaired', async () => {
+		const stored = { ...artifact(OLD), origin: 'legacy-import' as const };
+		const cache = fromTier(stored, 'l2');
+		const put = vi.spyOn(cache, 'put');
+		const el = container();
+		const child = new TikzBlock(el, spec(), deps({ cache }));
+		child.onload();
+		await child.settled;
+
+		expect(el.querySelector('text')?.textContent).toBe('');
+		expect(put).toHaveBeenCalledWith('K', expect.objectContaining({ origin: 'legacy-import' }));
+		expect(put.mock.calls[0]?.[1].template).toContain('');
+		expect(put.mock.calls[0]?.[1].template).not.toContain('µ');
+	});
+
+	it('is moved to the current codes on its way through the pipeline when read from that cache', async () => {
+		const record = { ...artifact(OLD), origin: 'legacy-import' as const, viewBox: null, w: 0, h: 0 };
+		const cache = fromTier(record, 'l3');
+		const put = vi.spyOn(cache, 'put');
+		const el = container();
+		const child = new TikzBlock(el, spec(), deps({ cache }));
+		child.onload();
+		await child.settled;
+
+		expect(el.querySelector('text')?.textContent).toBe('');
+		await vi.waitFor(() => expect(put).toHaveBeenCalled());
+		for (const [, stored] of put.mock.calls) expect(stored.template).not.toContain('µ');
+	});
+
+	it('leaves a diagram this plugin rendered as it is', async () => {
+		const cache = fromTier(artifact(OLD), 'l2');
+		const put = vi.spyOn(cache, 'put');
+		const el = container();
+		const child = new TikzBlock(el, spec(), deps({ cache }));
+		child.onload();
+		await child.settled;
+
+		expect(el.querySelector('text')?.textContent).toBe('µ');
+		expect(put).not.toHaveBeenCalled();
+	});
+});

@@ -1,4 +1,5 @@
 import type { Artifact, Presentation } from '../types';
+import { withCurrentGlyphs } from '../cache/legacy-glyphs';
 import { stampIds } from '../svg/ids';
 import { parseSvg, serializeSvg } from '../svg/serialize';
 import { applyInkBoundsTo, parseViewBox, formatViewBox, formatNumber, type InkBounds } from '../svg/geometry';
@@ -61,7 +62,10 @@ export function mountArtifact(
  * placeholders where its ids belong (svg/freeze.ts calls freezing one the caller's bug) and the
  * engine's frame, an inch short of the drawing.
  */
-export function standaloneMarkup(artifact: Artifact): string {
+export function standaloneMarkup(stored: Artifact): string {
+	// A diagram taken from the previous plugin's cache, with its characters where this plugin's faces
+	// have them, whether or not a mount has repaired the stored one yet (cache/legacy-glyphs.ts).
+	const artifact = withCurrentGlyphs(stored);
 	const markup = stampIds(artifact.template, String(++instanceCounter));
 	// Not measured again until it is mounted: until then, the engine's frame, not a box that may be
 	// mostly empty.

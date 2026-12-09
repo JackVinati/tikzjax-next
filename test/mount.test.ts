@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installObsidianDom } from './stubs/obsidian-dom';
-import { BOUNDS_RULE, mountArtifact, withCurrentBounds, withMeasuredBounds } from '../src/block/mount';
+import {
+	BOUNDS_RULE,
+	mountArtifact,
+	standaloneMarkup,
+	withCurrentBounds,
+	withMeasuredBounds,
+} from '../src/block/mount';
 import { renderPlaceholder } from '../src/block/placeholder';
 import type { Artifact, Presentation } from '../src/types';
 
@@ -233,5 +239,29 @@ describe('the placeholder', () => {
 
 		expect(el.style.maxWidth).toBe('120pt');
 		expect(el.style.aspectRatio).toBe('120 / 100');
+	});
+});
+
+describe('standaloneMarkup', () => {
+	it("hands out a diagram from the previous plugin's cache with its characters moved, before any mount", () => {
+		const template =
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">' +
+			'<text font-family="cmmi10">µ</text></svg>';
+		const stored: Artifact = {
+			v: 1,
+			template,
+			w: 100,
+			h: 50,
+			viewBox: null,
+			fonts: [],
+			bytes: template.length,
+			engineId: '',
+			origin: 'legacy-import',
+			createdAt: 0,
+			lastUsed: 0,
+		};
+		const markup = standaloneMarkup(stored);
+		expect(markup).toContain('');
+		expect(markup).not.toContain('µ');
 	});
 });

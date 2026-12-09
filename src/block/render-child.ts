@@ -29,6 +29,7 @@ import {
 	withMeasuredBounds,
 } from './mount';
 import type { DiagramCache } from '../cache';
+import { withCurrentGlyphs } from '../cache/legacy-glyphs';
 import type { RenderQueue } from '../queue/queue';
 import { isQueueError } from '../queue/queue';
 import { parseSvg, serializeSvg } from '../svg/serialize';
@@ -423,7 +424,7 @@ export class TikzBlock extends MarkdownRenderChild {
 
 		const hot = this.spec.options.nocache ? undefined : this.deps.cache.peek(this.spec.key);
 		if (hot) {
-			this.artifact = withCurrentBounds(hot);
+			this.artifact = withCurrentBounds(withCurrentGlyphs(hot));
 			this.origin = { tier: 'l1' };
 			this.dispatch({ type: 'l1Hit' });
 			return;
@@ -446,7 +447,13 @@ export class TikzBlock extends MarkdownRenderChild {
 		if (this.state.phase === 'DISPOSED') return;
 
 		if (found) {
-			this.artifact = withCurrentBounds(found.artifact);
+			// The previous plugin's characters, at the codes this plugin's faces draw them at (D44). A
+			// record read from its cache now goes through the pipeline with them moved, and is stored
+			// after it; one an earlier release imported and stored as it was is repaired in the cache
+			// here, once, so that the commands that take it out of the note read it repaired too.
+			const glyphs = withCurrentGlyphs(found.artifact);
+			if (glyphs !== found.artifact && found.tier !== 'l3') this.deps.cache.put(this.spec.key, glyphs);
+			this.artifact = withCurrentBounds(glyphs);
 			this.origin = { tier: found.tier };
 			this.dispatch({ type: 'hit', tier: found.tier === 'l1' ? 'l2' : found.tier });
 			return;
