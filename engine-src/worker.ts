@@ -1110,7 +1110,7 @@ const dviToSvg = async (dvi: Uint8Array): Promise<string> => {
 	}
 	await (dvi2html as (i: AsyncGenerator<Buffer>, o: unknown) => Promise<unknown>)(stream(), sink);
 	// Two pictures are two roots in what dvi2html writes, and one document is what the plugin parses.
-	return oneRoot(out);
+	return oneRoot(out, dvi);
 };
 
 /** What one TeX run produced. `convertError` is set only when TeX wrote a DVI we could not draw. */
@@ -1448,6 +1448,19 @@ async function render(
 	const done = (reply: OkMessage | ErrorMessage): Rendered => ({ reply, handOver: saving });
 	const gotSvg = reported.svg.includes('<svg');
 	let transcript = readTranscript(log.slice(0, firstEnd));
+	// The transcript file, without its blank lines, as the terminal comes (library.ts
+	// writeToConsole). The file keeps them, and between a LaTeX error and TeX's `l.NN` they pushed the
+	// line past where readTranscript looks for it, so the card named no line.
+	const fileLines =
+		firstTranscriptFile === undefined
+			? []
+			: new TextDecoder()
+					.decode(firstTranscriptFile)
+					.split('\n')
+					.filter((line) => line.length > 0);
+	// The files TeX went on to read after missing them (./probes), from both: after a \batchmode
+	// TeX's second tries are printed in the file alone. Read before the file's lines join the log.
+	const readAfterMissing = logging ? readAgain(log.slice(0, firstEnd), fileLines) : undefined;
 
 	// \batchmode sends everything TeX says after it to the transcript file and nothing to the
 	// terminal, so a diagram that put TeX in batch mode and then failed came back with no error at
@@ -1455,13 +1468,7 @@ async function render(
 	// the file is read too, and if it has one, its lines join the log, after pass one's, under a line
 	// that says where they come from.
 	if (transcript.firstError === undefined && firstTranscriptFile !== undefined) {
-		// Without its blank lines, as the terminal comes (library.ts writeToConsole). The file keeps
-		// them, and between a LaTeX error and TeX's `l.NN` they pushed the line past where
-		// readTranscript looks for it, so the card named no line.
-		const lines = new TextDecoder()
-			.decode(firstTranscriptFile)
-			.split('\n')
-			.filter((line) => line.length > 0);
+		const lines = fileLines;
 		const fromFile = readTranscript(lines);
 		if (fromFile.firstError !== undefined) {
 			transcript = fromFile;
@@ -1514,7 +1521,7 @@ async function render(
 				? overflowed(transcript)
 				: reported.lineTooLong !== undefined
 					? lineTooLong(transcript, reported.lineTooLong)
-					: diagnose(transcript, missing, logging ? readAgain(log.slice(0, firstEnd)) : undefined)),
+					: diagnose(transcript, missing, readAfterMissing)),
 			bodyLine,
 			log,
 			missing,

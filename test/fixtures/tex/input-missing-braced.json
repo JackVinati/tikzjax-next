@@ -1,0 +1,5 @@
+{
+  "expect": "nothing",
+  "reply": { "type": "error", "kind": "missing-file", "message": "nosuchfile.tex" },
+  "note": "input-quoted-missing with braces: TeX keeps them in the name, the fork's reset() takes them off the first try, which is the miss it records, and TeX prints the second try with them, (TeXinputs:{nosuchfile.tex}). The worker reads the name as the miss was recorded (engine-src/probes.ts, D43)."
+}

@@ -24,14 +24,24 @@ const JOB_LOCAL = /\.(aux|log|dvi|toc|out|nav|snm)$/;
 const READ_AGAIN = /TeXinputs:(?:"([^"]+)"|([^\s()"]+))/g;
 
 /**
- * The files TeX opened again under its own area, by its log. TeX breaks a line of its log at 79
- * characters, a name too, so the lines are joined as they were before it broke them.
+ * A name as the fork's reset() records a miss of it: without the braces of `\input{name}`, which
+ * TeX keeps in the name and prints in its second try, `(TeXinputs:{name})`.
  */
-export function readAgain(log: readonly string[]): Set<string> {
+const asRecorded = (name: string): string => name.replace(/^\{/, '').replace(/\}.*$/, '');
+
+/**
+ * The files TeX opened again under its own area, by its logs: what it said on the terminal and,
+ * since \batchmode sends everything after it there alone, its transcript file. TeX breaks a line of
+ * its log at 79 characters, a name too, so the lines of each are joined as they were before it broke
+ * them.
+ */
+export function readAgain(...logs: readonly (readonly string[])[]): Set<string> {
 	const names = new Set<string>();
-	for (const m of log.join('').matchAll(READ_AGAIN)) {
-		const name = m[1] ?? m[2];
-		if (name !== undefined) names.add(name);
+	for (const log of logs) {
+		for (const m of log.join('').matchAll(READ_AGAIN)) {
+			const name = m[1] ?? m[2];
+			if (name !== undefined) names.add(asRecorded(name));
+		}
 	}
 	return names;
 }

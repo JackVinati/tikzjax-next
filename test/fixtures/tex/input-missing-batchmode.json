@@ -1,0 +1,5 @@
+{
+  "expect": "nothing",
+  "reply": { "type": "error", "kind": "missing-file", "message": "nosuchfile.tex" },
+  "note": "input-quoted-missing after \\batchmode: TeX's second try, (TeXinputs:\"nosuchfile.tex\"), is printed in its transcript file and not on the terminal, so the worker reads the file for it too (engine-src/probes.ts, D43)."
+}

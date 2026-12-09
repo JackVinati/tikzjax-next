@@ -136,7 +136,10 @@ async function texify(source, dataset = {}) {
 	// As the worker does, several pictures are joined into one root, and the characters the Unicode
 	// bridge declared are written back over the boxes TeX set for them, so a fixture with Unicode in
 	// it has a reference too.
-	return { svg: library.restoreUnicode(library.oneRoot(html), unicode), log: transcript.slice() };
+	return {
+		svg: library.restoreUnicode(library.oneRoot(html, new Uint8Array(dvi)), unicode),
+		log: transcript.slice(),
+	};
 }
 
 const wanted = process.argv.slice(2);

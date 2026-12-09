@@ -150,7 +150,7 @@ async function render(source, dataset) {
 				sink,
 			);
 			// Several pictures joined into one root, as the worker's dviToSvg does.
-			svg = library.oneRoot(html);
+			svg = library.oneRoot(html, dvi);
 		} catch {
 			// A DVI the converter cannot draw, the documented limits among them: the DVI and the
 			// transcript are still compared.

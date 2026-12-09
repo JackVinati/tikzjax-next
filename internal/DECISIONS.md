@@ -4261,8 +4261,11 @@ set it. `engine-src/roots.ts` joins roots that have only white space between the
 so each picture keeps its place, and the plugin frames what was drawn as it does for one picture.
 The places are side by side, in the order the pictures come: the document is set by `standalone`,
 which puts a diagram in one box, so a blank line between two pictures does not start a new line,
-as the `two-pictures` fixture, drawn in headless Chromium, shows. Text TeX sets outside any picture is
-HTML in dvi2html's output, which no SVG holds, and a block with some still fails as before. The worker
+as the `two-pictures` fixture, drawn in headless Chromium, shows. Only a DVI of one page is joined,
+by the count in its postamble: dvi2html writes nothing where a page ends and starts every page at
+the same corner, so the pictures of two pages, which a block gets only by `\shipout`, would be drawn
+on top of each other, and they fail as before. Text TeX sets outside any picture is HTML in
+dvi2html's output, which no SVG holds, and a block with some still fails as before. The worker
 joins them, and smoke.mjs and verify-golden.mjs do too, so the references are what the worker sends.
 
 **A probe taken for a missing file (issue #12).** `\usepackage{chemfig}` over an empty document,
@@ -4271,17 +4274,31 @@ looks for `tikzlibrary<name>.code.tex` before `pgflibrary<name>.code.tex`, the e
 miss, and for a run that drew nothing and reported no error the worker blamed the first miss it had.
 TeX says which misses mattered: a file it is to read it tries again under its own area, which the
 fork answers with an empty file whose name TeX prints, `(TeXinputs:"nosuchfile.tex")`, and a probe
-it tries once. `engine-src/probes.ts` counts a miss only when the log shows that second try. With
-no log, when "Capture the TeX log" is off, every miss counts, as before. The block now gets the
-empty-output card, "TeX ran successfully but produced no diagram".
+it tries once. `engine-src/probes.ts` counts a miss only when the log shows that second try. It reads
+the terminal and the transcript file both, since after `\batchmode` the second try is printed in
+the file alone, and it reads a name as the fork recorded the miss, without the braces TeX keeps in
+`\input{name}` and prints in `(TeXinputs:{name})`. With no log, when "Capture the TeX log" is off,
+every miss counts, as before. The block now gets the empty-output card, "TeX ran successfully but
+produced no diagram".
 
-Four fixtures hold this: `tikz-cd-empty-cell`, `two-pictures`, `empty-document` and
-`input-quoted-missing`, the last two with `"expect": "nothing"`, which smoke.mjs and
-verify-worker.mjs now know: no diagram and no TeX error, with the reply's kind held to the fixture.
-A test parses every SVG the corpus records with the plugin's own parser, which would have caught
-the first two. The 44 fixtures that were there already render byte for byte as before. The worker
-is new, and recorded, and `OUTPUT_REVISION` does not move, because no diagram that drew draws
-differently, and the two kinds that did not draw were never cached.
+Six fixtures hold this: `tikz-cd-empty-cell`, `two-pictures`, `empty-document`,
+`input-quoted-missing`, `input-missing-batchmode` and `input-missing-braced`, the last four with
+`"expect": "nothing"`, which smoke.mjs and verify-worker.mjs now know: no diagram and no TeX error,
+with the reply's kind held to the fixture. A test parses every SVG the corpus records with the
+plugin's own parser, which would have caught the first two. The 44 fixtures that were there already
+render byte for byte as before. The worker is new, and recorded, and `OUTPUT_REVISION` does not
+move, because no diagram that drew draws differently, and the two kinds that did not draw were
+never cached.
+
+Before the release three reviewers went over the change, one for each part, looking for a case it
+gets wrong. They found the three things above that were then fixed: two pages joined on top of each
+other, a second try missed after `\batchmode`, and one missed in braces. One more was checked and
+did not hold. A view scope (`\usetikzlibrary{views}`) writes an `<svg>` of its own, which the old
+count took differently, but run through TeX the scope's tag never shares a string with a picture
+marker, and both converters draw the two tested diagrams byte for byte the same. Left as they are:
+a quoted name of 70 characters or more, whose second try TeX cuts short at its 80-byte file name,
+and a character of the Unicode bridge set between two pictures outside both, which keeps the roots
+apart as text there does.
 
 Issues #15 and #16, θ shown as μ and ′ as 0, name plugin version 0.5.2, which is the original
 TikZJax plugin's. This engine draws both diagrams with the right glyphs, cmmi10 U+F0B5 for θ and

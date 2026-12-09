@@ -31,6 +31,23 @@ describe('readAgain', () => {
 	it('reads a name TeX broke across two lines of its log', () => {
 		expect([...readAgain(['(TeXinputs:"nosuch', 'file.tex")'])]).toEqual(['nosuchfile.tex']);
 	});
+
+	it('reads a name of \\input{…} as the miss was recorded, without its braces', () => {
+		expect([
+			...readAgain(['No file input.aux.', '(TeXinputs:{nosuchfile.tex}) [1] (input.aux) )']),
+		]).toEqual(['nosuchfile.tex']);
+	});
+
+	it('reads the transcript file too, where TeX writes alone after \\batchmode', () => {
+		const terminal = ['(input.tex', 'LaTeX2e <2023-11-01> patch level 1'];
+		const file = [
+			'(input.tex',
+			'("l3backend-dvips.def")',
+			'(TeXinputs:"nosuchfile.tex") [1] (input.aux) )',
+		];
+		expect([...readAgain(terminal)]).toEqual([]);
+		expect([...readAgain(terminal, file)]).toEqual(['nosuchfile.tex']);
+	});
 });
 
 describe('culprits', () => {
