@@ -3,6 +3,20 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
+## 0.2.6 — 2026-12-09
+
+No diagram draws differently, and none is compiled again after the update.
+
+- Every TeX font is in `styles.css` now. Most of them used to be added to each window while the
+  plugin ran, in a way the community store's newer rules do not allow. `styles.css` grows from
+  0.2 MB to 2.1 MB and `main.js` shrinks from 12.2 MB to 10.4 MB, so an install downloads about the
+  same; reading the larger `styles.css` adds about 10 ms to a launch on a computer.
+- A diagram copied or saved as SVG, or finalized, embeds every font it uses.
+  The most common ones, such as the roman and math italic of `cmr10` and `cmmi10`, were left out, so
+  outside Obsidian their text was drawn in another font.
+- In a pop-out window, the zoom view checks the diagram it zooms the way Obsidian checks elements
+  across windows.
+
 ## 0.2.5 — 2026-12-09
 
 No diagram this plugin compiled draws differently, and none is compiled again after the update.
