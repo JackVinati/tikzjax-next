@@ -1,7 +1,8 @@
 /**
- * The two changes the build makes to @drgrice1/dvi2html, applied wherever dvi2html is bundled: the
- * shipped worker (scripts/engine-assets.mjs) and every script that renders through the engine. Both
- * are about characters that TeX sets and the shipped faces can draw, and that cost the whole diagram.
+ * The three changes the build makes to @drgrice1/dvi2html, applied wherever dvi2html is bundled: the
+ * shipped worker (scripts/engine-assets.mjs) and every script that renders through the engine. The
+ * first two are about characters that TeX sets and the shipped faces can draw, and that cost the
+ * whole diagram. The third is about a picture with nothing in it, which costs the diagram too.
  *
  * 1. dvi2html's TFM reader skips the last character of every font. The reader takes the font's
  * character range from its header, where `ec` — the largest character code — is inclusive, and
@@ -38,6 +39,20 @@
  * after, and a build that bundles dvi2html without passing through it fails, so neither can
  * silently become a no-op. Every fixture renders byte-identically with and without them, since no
  * fixture used one of those characters until it could.
+ *
+ * 3. dvi2html opens a picture inside a picture and never closes it (internal/DECISIONS.md D43). The
+ * TeX driver marks where each picture begins and ends with `<svg beginpicture>` and
+ * `</svg endpicture>`, each in a raw special of its own. dvi2html joins raw specials that come one
+ * after another into one string. Then putSVG counts the opening and closing tags in that string,
+ * and only afterwards decides what to write for a marker, from the count after the whole string.
+ * A picture with nothing in it, which an empty cell of a tikz-cd diagram is, begins and ends in one
+ * string. It leaves the count where it was, inside the outer picture, so its beginning is written
+ * as a second root `<svg …>` and its end as nothing. That `<svg>` is never closed, and the diagram
+ * fails as markup: "Opening and ending tag mismatch". Its `replace` also rewrote only the first
+ * marker of each kind in the string. So the patched putSVG takes the tags in the order they come,
+ * counting as it goes: a beginning at the outermost level is the root `<svg …>`, an end that comes
+ * back to it is `</svg>`, and any other marker is nothing. A string with one marker in it, which is
+ * every string any fixture had, comes out as it did. Upstream: src/html.ts putSVG.
  */
 import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -63,6 +78,42 @@ const GLYPH_LOOKUP = /(\w+)\[this\.font\.name\]\[(\w+)\.toString\(\)\]\.toString
 const GLYPH_LOOKUP_FIXED =
 	/\(\w+\[this\.font\.name\]\[(\w+)\.toString\(\)\]\?\?\(\1<10\?0xf0a1\+\1:\1<33\?0xf0a3\+\1:\1<127\?0xf000\+\1:0xf0c4\)\)\.toString\(16\)/;
 
+/** `text` as a pattern that matches it literally. */
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+/**
+ * putSVG's handling of the picture markers, as the minified bundle spells it: the tags in the string
+ * counted first, then the first marker of each kind rewritten from that count. `V` stands for the
+ * name the minifier gave putSVG's argument, and `HEADER` for the template of the root `<svg …>`.
+ */
+export const PICTURE_MARKERS_SHAPE =
+	'this.svgDepth+=(V.match(/<svg.*>/g)??[]).length,this.svgDepth-=(V.match(/<\\/svg.*>/g)??[]).length,' +
+	'V.includes("<svg beginpicture>")&&(V=this.svgDepth>1?V.replace("<svg beginpicture>",""):' +
+	'V.replace("<svg beginpicture>",HEADER)),' +
+	'/<\\/svg endpicture>/.exec(V)&&(V=V.replace("</svg endpicture>",this.svgDepth>0?"":"</svg>"))';
+
+const PICTURE_MARKERS = (() => {
+	let named = false;
+	const body = escapeRegExp(PICTURE_MARKERS_SHAPE).replace(/\bV\b|HEADER/g, (token) => {
+		if (token === 'HEADER') return '(`[^`]*`)';
+		if (named) return '\\1';
+		named = true;
+		return '(\\w+)';
+	});
+	return new RegExp(body, 'g');
+})();
+
+/** The tags of the string taken in order, as patched: what the third patch writes, given its names. */
+const pictureMarkersFixed = (v, header) =>
+	`${v}=${v}.replace(/<\\/?svg\\b[^>]*>/g,(t)=>` +
+	`t==="<svg beginpicture>"?(++this.svgDepth>1?"":${header}):` +
+	`t==="</svg endpicture>"?(--this.svgDepth>0?"":"</svg>"):` +
+	`(this.svgDepth+=t[1]==="/"?-1:t.endsWith("/>")?0:1,t))`;
+
+const PICTURE_MARKERS_FIXED = new RegExp(
+	escapeRegExp('.replace(/<\\/?svg\\b[^>]*>/g,(t)=>t==="<svg beginpicture>"?(++this.svgDepth>1?"":`'),
+);
+
 /** One edit to the bundle, made only when its pattern matches exactly once, and checked after. */
 function patchOnce(code, pattern, replacement, fixed, what, defect) {
 	const found = code.match(pattern) ?? [];
@@ -80,8 +131,9 @@ function patchOnce(code, pattern, replacement, fixed, what, defect) {
 }
 
 /**
- * dvi2html's bundle with its TFM reader reading the last character too, and its glyph lookup
- * falling back to BaKoMa's own codepoint for a character its table lacks. Throws if it cannot be sure.
+ * dvi2html's bundle with its TFM reader reading the last character too, its glyph lookup falling
+ * back to BaKoMa's own codepoint for a character its table lacks, and its picture markers taken in
+ * order. Throws if it cannot be sure.
  */
 export function patchDvi2html(code) {
 	const tfm = patchOnce(
@@ -92,8 +144,16 @@ export function patchDvi2html(code) {
 		'TFM read_characters loop',
 		'drops the last character of every font',
 	);
-	return patchOnce(
+	const markers = patchOnce(
 		tfm,
+		PICTURE_MARKERS,
+		(_, v, header) => pictureMarkersFixed(v, header),
+		PICTURE_MARKERS_FIXED,
+		'putSVG picture-marker count',
+		'writes a second root <svg> for a picture that begins and ends in one raw string',
+	);
+	return patchOnce(
+		markers,
 		GLYPH_LOOKUP,
 		(_, table, c) =>
 			`(${table}[this.font.name][${c}.toString()]??` +
@@ -145,6 +205,7 @@ export async function importEngineForNode(root, name) {
 				"export * from './engine-src/library.ts';",
 				"export { buildInput, routeOf } from './engine-src/document.ts';",
 				"export { restoreUnicode } from './engine-src/unicode.ts';",
+				"export { oneRoot } from './engine-src/roots.ts';",
 				"export { writtenSpans, restoreSpans } from './engine-src/reset.ts';",
 				"export { unpackCoreDump } from './engine-src/core-dump.ts';",
 				"export { saveSpans, diffAgainstDump, writeStretches } from './engine-src/snapshot.ts';",

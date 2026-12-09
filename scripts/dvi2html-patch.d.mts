@@ -6,4 +6,7 @@ import type { Plugin } from 'esbuild';
 
 export declare function patchDvi2html(code: string): string;
 
+/** putSVG's marker handling as the bundle spells it, `V` for its argument and `HEADER` for the root's tag. */
+export declare const PICTURE_MARKERS_SHAPE: string;
+
 export declare function dvi2htmlPatch(): Plugin;

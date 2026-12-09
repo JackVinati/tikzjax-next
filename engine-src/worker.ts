@@ -23,7 +23,9 @@
  *  - TeX can be run TWICE, opt-in per block, so a second run can read the first run's .aux;
  *  - dvi2html is bundled with its TFM reader patched to read the last character of every font, and
  *    its glyph map to fall back to the face's own codepoint for a character the map lacks
- *    (scripts/dvi2html-patch.mjs), without which ä, ö, ü, \spadesuit, Ł and ł lose the whole diagram;
+ *    (scripts/dvi2html-patch.mjs), without which ä, ö, ü, \spadesuit, Ł and ł lose the whole diagram,
+ *    and its picture markers taken in order, without which an empty tikz-cd cell does (D43);
+ *  - several pictures at the outermost level are drawn as one SVG (./roots, D43);
  *  - a first pass is saved where TeX stands once its \begin{document} is done, and a later one with
  *    the same input up to there starts from it, within a budget the host sends (./snapshot, D32);
  *  - a run it saved is handed to the host as bytes, which keeps it across the engine's stops and sends
@@ -84,6 +86,8 @@ import type {
 	TexErrorKind,
 	WorkerRequest,
 } from './protocol';
+import { culprits, readAgain } from './probes';
+import { oneRoot } from './roots';
 import { restoreUnicode } from './unicode';
 
 // --- base64 -------------------------------------------------------------------------------------
@@ -886,8 +890,11 @@ const readTranscript = (log: string[]): Transcript => {
 	return {};
 };
 
-/** Turn a transcript, plus the absence of output, into a classified failure. */
-const diagnose = (t: Transcript, missing: string[]): Diagnosis => {
+/**
+ * Turn a transcript, plus the absence of output, into a classified failure. `read` is the files TeX
+ * opened again under its own area, by its log (./probes), or undefined when no log was kept.
+ */
+const diagnose = (t: Transcript, missing: string[], read: ReadonlySet<string> | undefined): Diagnosis => {
 	if (t.kind === 'capacity') {
 		return {
 			kind: 'capacity',
@@ -914,8 +921,8 @@ const diagnose = (t: Transcript, missing: string[]): Diagnosis => {
 	}
 
 	// `missing` is dominated by benign probes, so it becomes evidence only once TeX has both
-	// produced nothing and said nothing.
-	const suspicious = missing.filter((n) => !/\.(aux|log|dvi|toc|out|nav|snm)$/.test(n));
+	// produced nothing and said nothing, and then only the files TeX went on to read (./probes).
+	const suspicious = culprits(missing, read);
 	if (suspicious.length) {
 		return {
 			kind: 'missing-file',
@@ -1102,7 +1109,8 @@ const dviToSvg = async (dvi: Uint8Array): Promise<string> => {
 		yield Buffer.from(dvi);
 	}
 	await (dvi2html as (i: AsyncGenerator<Buffer>, o: unknown) => Promise<unknown>)(stream(), sink);
-	return out;
+	// Two pictures are two roots in what dvi2html writes, and one document is what the plugin parses.
+	return oneRoot(out);
 };
 
 /** What one TeX run produced. `convertError` is set only when TeX wrote a DVI we could not draw. */
@@ -1506,7 +1514,7 @@ async function render(
 				? overflowed(transcript)
 				: reported.lineTooLong !== undefined
 					? lineTooLong(transcript, reported.lineTooLong)
-					: diagnose(transcript, missing)),
+					: diagnose(transcript, missing, logging ? readAgain(log.slice(0, firstEnd)) : undefined)),
 			bodyLine,
 			log,
 			missing,

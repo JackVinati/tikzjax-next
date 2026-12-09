@@ -133,9 +133,10 @@ async function texify(source, dataset = {}) {
 		sink,
 	);
 
-	// As the worker does, the characters the Unicode bridge declared are written back over the
-	// boxes TeX set for them, so a fixture with Unicode in it has a reference too.
-	return { svg: library.restoreUnicode(html, unicode), log: transcript.slice() };
+	// As the worker does, several pictures are joined into one root, and the characters the Unicode
+	// bridge declared are written back over the boxes TeX set for them, so a fixture with Unicode in
+	// it has a reference too.
+	return { svg: library.restoreUnicode(library.oneRoot(html), unicode), log: transcript.slice() };
 }
 
 const wanted = process.argv.slice(2);
@@ -171,6 +172,9 @@ for (const name of names) {
 	// lifted the suite says so instead of quietly continuing to skip it — but it does not fail the
 	// build, and it is printed differently so it can never be mistaken for a pass.
 	const expectUnsupported = meta.expect === 'unsupported';
+	// A source that draws nothing and gives TeX nothing to complain about: what the card says then is
+	// the worker's to decide, and verify-worker holds it to the fixture's `reply`.
+	const expectNothing = meta.expect === 'nothing';
 
 	// A run "succeeded" if TeX wrote a DVI and dvi2html produced an <svg>. Structural, not heuristic.
 	const gotSvg = !!result?.svg && result.svg.includes('<svg');
@@ -178,7 +182,13 @@ for (const name of names) {
 	// A diagram that draws while TeX reports an error is not a pass. Under \nonstopmode TeX goes on
 	// past most errors and still writes a page, so a drawing alone said nothing about whether TeX
 	// understood the source: every ~ drew a stray tilde and passed, with three errors in its log.
-	const passed = expectFailure ? !!texError : expectUnsupported ? true : succeeded && !texError;
+	const passed = expectFailure
+		? !!texError
+		: expectUnsupported
+			? true
+			: expectNothing
+				? !error && !gotSvg && !texError
+				: succeeded && !texError;
 
 	if (result?.svg) writeFileSync(join(RESULTS, `${name}.svg`), result.svg);
 	writeFileSync(join(RESULTS, `${name}.log`), log.join('\n'));

@@ -2,7 +2,7 @@
 import { Buffer } from 'buffer/';
 import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
-import { dvi2htmlPatch, patchDvi2html } from '../scripts/dvi2html-patch.mjs';
+import { dvi2htmlPatch, patchDvi2html, PICTURE_MARKERS_SHAPE } from '../scripts/dvi2html-patch.mjs';
 
 /*
  * dvi2html loses a diagram over a character it could draw, in two ways, and the build patches both
@@ -47,6 +47,14 @@ async function loadDvi2html(patched: boolean): Promise<{ dvi2html: Dvi2html; tfm
  * own: DVI units of 10^-7 m, magnification 1000, the font scaled to its 10pt design size.
  */
 function dviSetting(font: string, codes: number | readonly number[]): Uint8Array {
+	return dviPage(font, typeof codes === 'number' ? [codes] : codes);
+}
+
+/**
+ * A one-page DVI as dviSetting writes it, with `items` on the page in order: a number sets that
+ * character of `font`, a string is a special (xxx1) with that text.
+ */
+function dviPage(font: string, items: readonly (number | string)[]): Uint8Array {
 	const bytes: number[] = [];
 	const u8 = (n: number) => bytes.push(n & 0xff);
 	const u16 = (n: number) => [8, 0].forEach((shift) => u8(n >>> shift));
@@ -73,8 +81,16 @@ function dviSetting(font: string, codes: number | readonly number[]): Uint8Array
 	u32(0xffffffff); // no previous page
 	fontDef();
 	u8(171); // fnt_num_0
-	// set_char_<code>: opcodes 0-127 set that character. Every font here ends at 127.
-	for (const code of typeof codes === 'number' ? [codes] : codes) u8(code);
+	for (const item of items) {
+		if (typeof item === 'number') {
+			// set_char_<code>: opcodes 0-127 set that character. Every font here ends at 127.
+			u8(item);
+		} else {
+			u8(239); // xxx1: a special of fewer than 256 bytes
+			u8(item.length);
+			for (const ch of item) u8(ch.charCodeAt(0));
+		}
+	}
 	u8(140); // eop
 	const post = bytes.length;
 	u8(248); // post
@@ -126,6 +142,16 @@ const LAST = [
 	['msbm10', '\\backepsilon'],
 ] as const;
 
+/**
+ * putSVG's handling of the picture markers as the minified bundle spells it, with A for its
+ * argument and a stand-in for the root's tag, and as patched.
+ */
+const MARKERS = PICTURE_MARKERS_SHAPE.replace(/\bV\b/g, 'A').replace('HEADER', '`<svg root>`');
+const MARKERS_FIXED =
+	'A=A.replace(/<\\/?svg\\b[^>]*>/g,(t)=>t==="<svg beginpicture>"?(++this.svgDepth>1?"":`<svg root>`):' +
+	't==="</svg endpicture>"?(--this.svgDepth>0?"":"</svg>"):' +
+	'(this.svgDepth+=t[1]==="/"?-1:t.endsWith("/>")?0:1,t))';
+
 /** The glyph lookup in HTMLMachine's putText, as the minified bundle spells it, and as patched. */
 const GLYPH = 'fA[this.font.name][w.toString()].toString(16)';
 const GLYPH_FIXED =
@@ -151,8 +177,8 @@ describe('the dvi2html TFM patch', () => {
 
 	it('refuses a dvi2html it does not recognise, rather than shipping it unpatched', () => {
 		const loop = 'for(let A=this.smallest_character_code;A<this.largest_character_code;++A)';
-		expect(patchDvi2html(`x;${loop}y;${GLYPH}`)).toBe(
-			`x;${loop.split('A<this').join('A<=this')}y;${GLYPH_FIXED}`,
+		expect(patchDvi2html(`x;${loop}y;${GLYPH};${MARKERS}`)).toBe(
+			`x;${loop.split('A<this').join('A<=this')}y;${GLYPH_FIXED};${MARKERS_FIXED}`,
 		);
 		expect(() => patchDvi2html(GLYPH)).toThrow('expected exactly one TFM read_characters loop');
 		expect(() => patchDvi2html(`${loop};${loop};${GLYPH}`)).toThrow('expected exactly one');
@@ -245,7 +271,76 @@ describe('the dvi2html glyph patch', () => {
 
 	it('refuses a dvi2html whose glyph lookup it does not recognise', () => {
 		const loop = 'for(let A=this.smallest_character_code;A<this.largest_character_code;++A)';
-		expect(() => patchDvi2html(loop)).toThrow('expected exactly one glyph lookup');
-		expect(() => patchDvi2html(`${loop};${GLYPH};${GLYPH}`)).toThrow('expected exactly one glyph lookup');
+		expect(() => patchDvi2html(`${loop};${MARKERS}`)).toThrow('expected exactly one glyph lookup');
+		expect(() => patchDvi2html(`${loop};${MARKERS};${GLYPH};${GLYPH}`)).toThrow(
+			'expected exactly one glyph lookup',
+		);
+	});
+});
+
+/** The driver's markers, as the raw specials TeX writes them. */
+const BEGIN = 'dvisvgm:raw <svg beginpicture><g>';
+const END = 'dvisvgm:raw </g></svg endpicture>';
+/** The letter A of cmr10, set between specials so that dvi2html does not join them. */
+const A = 65;
+
+/** How many root tags dvi2html wrote, and whether every <svg> it opened it closed, in order. */
+function roots(html: string): { opened: number; closed: number; balanced: boolean } {
+	let depth = 0;
+	let balanced = true;
+	for (const [tag] of html.matchAll(/<\/?svg\b[^>]*>/g)) {
+		depth += tag.startsWith('</') ? -1 : 1;
+		if (depth < 0) balanced = false;
+	}
+	return {
+		opened: html.match(/<svg version=/g)?.length ?? 0,
+		closed: html.match(/<\/svg>/g)?.length ?? 0,
+		balanced: balanced && depth === 0,
+	};
+}
+
+describe('the dvi2html picture-marker patch', () => {
+	it('draws an empty picture inside a picture as nothing, as an empty tikz-cd cell is', async () => {
+		// The inner picture's two specials come one after the other, and dvi2html joins them.
+		const html = await draw(patched, dviPage('cmr10', [BEGIN, A, BEGIN, END, A, END]));
+		expect(roots(html)).toEqual({ opened: 1, closed: 1, balanced: true });
+	});
+
+	it('is what makes the difference: unpatched, the empty picture opens a second root', async () => {
+		const html = await draw(shipped, dviPage('cmr10', [BEGIN, A, BEGIN, END, A, END]));
+		expect(roots(html)).toEqual({ opened: 2, closed: 1, balanced: false });
+	});
+
+	it('takes every marker in a string, where the unpatched one rewrote only the first of each', async () => {
+		const html = await draw(patched, dviPage('cmr10', [BEGIN, BEGIN, A, END, END]));
+		expect(html).not.toContain('beginpicture');
+		expect(html).not.toContain('endpicture');
+		expect(roots(html)).toEqual({ opened: 1, closed: 1, balanced: true });
+		expect(await draw(shipped, dviPage('cmr10', [BEGIN, BEGIN, A, END, END]))).toContain('beginpicture');
+	});
+
+	it('changes nothing where each string has one marker', async () => {
+		const dvi = dviPage('cmr10', [BEGIN, A, BEGIN, A, END, A, END, A, BEGIN, A, END]);
+		const html = await draw(patched, dvi);
+		expect(html).toBe(await draw(shipped, dvi));
+		// Two pictures at the outermost level are two roots here; the worker joins them (roots.ts).
+		expect(roots(html)).toEqual({ opened: 2, closed: 2, balanced: true });
+	});
+
+	it("keeps an <svg> of the diagram's own, and counts it, inside a picture", async () => {
+		const own = 'dvisvgm:raw <svg width="1"><g></g></svg>';
+		const html = await draw(patched, dviPage('cmr10', [BEGIN, A, own, BEGIN, END, A, END]));
+		expect(html).toContain('<svg width="1"><g></g></svg>');
+		expect(roots(html)).toEqual({ opened: 1, closed: 2, balanced: true });
+	});
+
+	it('refuses a dvi2html whose putSVG it does not recognise', () => {
+		const loop = 'for(let A=this.smallest_character_code;A<this.largest_character_code;++A)';
+		expect(() => patchDvi2html(`${loop};${GLYPH}`)).toThrow(
+			'expected exactly one putSVG picture-marker count',
+		);
+		expect(() => patchDvi2html(`${loop};${MARKERS};${MARKERS};${GLYPH}`)).toThrow(
+			'expected exactly one putSVG picture-marker count',
+		);
 	});
 });

@@ -188,6 +188,7 @@ for (const name of names) {
 	const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : {};
 	const expectFailure = meta.expect === 'failure';
 	const expectUnsupported = meta.expect === 'unsupported';
+	const expectNothing = meta.expect === 'nothing';
 
 	const reply = await send({
 		type: 'render',
@@ -210,6 +211,14 @@ for (const name of names) {
 		// never a crash and never a silent blank — so the assertion is on the shape of the failure.
 		ok = reply.type === 'error' && !!reply.message;
 		detail = `limit: ${reply.type === 'error' ? reply.message : 'unexpectedly rendered'}`;
+	} else if (expectNothing) {
+		// Nothing drawn and nothing for TeX to complain about: the card is the worker's own reading,
+		// and the fixture says what it has to be, under `reply`.
+		const wrong = unexpected(reply, meta.reply);
+		ok = reply.type === 'error' && wrong.length === 0;
+		detail = reply.type === 'error' ? `${reply.kind}: ${reply.message}` : `${reply.type}, not an error`;
+		for (const [field, want, got] of wrong)
+			detail += `\n      ${field}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`;
 	} else if (expectFailure) {
 		// The point of the failure fixture is a classified, explainable diagnostic — not a hang
 		// and not a broken-image marker. Whether a diagram also comes out is a separate question:
@@ -249,7 +258,7 @@ for (const name of names) {
 
 	// A run that failed must leave the worker as it found it: the plugin gives the same worker the
 	// next diagram. So after each one, the plainest fixture again, which has to draw as it always does.
-	if (expectFailure || expectUnsupported) {
+	if (expectFailure || expectUnsupported || expectNothing) {
 		const next = await send({
 			type: 'render',
 			id: ++id,

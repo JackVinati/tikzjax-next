@@ -1,0 +1,5 @@
+{
+  "expect": "nothing",
+  "reply": { "type": "error", "kind": "missing-file", "message": "nosuchfile.tex" },
+  "note": "The other side of empty-document: a file TeX was to read and did not find. TeX tries it again under its own area, the fork answers with an empty file, TeX prints (TeXinputs:\"nosuchfile.tex\") and goes on without a word, and nothing is drawn. That second try is what makes the miss the explanation (engine-src/probes.ts, D43)."
+}

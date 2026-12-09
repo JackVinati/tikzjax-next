@@ -1,0 +1,5 @@
+{
+  "expect": "nothing",
+  "reply": { "type": "error", "kind": "empty-output" },
+  "note": "Issue #12's block: chemfig over an empty document. TeX draws nothing and says nothing, and pgf's library loader has probed for tikzlibraryarrows.meta.code.tex, which does not exist, before loading pgflibraryarrows.meta.code.tex. The card blamed the probe as a file that is not bundled. A miss is evidence only when TeX went on to read the file (engine-src/probes.ts, D43)."
+}

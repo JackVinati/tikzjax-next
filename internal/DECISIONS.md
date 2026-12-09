@@ -4235,6 +4235,60 @@ The reply to the discussion gave 0.2.2's users a way round it: a domain that sta
 
 ---
 
+## D43 — An empty tikz-cd cell, several pictures in one block, and a probe taken for a missing file
+
+**Date of record: 2026-12-09.** Three reports read on 0.2.3, two of them in issues, all three
+reproduced on the committed engine before anything was changed.
+
+**An empty cell of a tikz-cd diagram (issue #17).** `A & & B` failed with "Opening and ending tag
+mismatch", where TikZJax drew it. TeX's driver marks where each picture begins and ends with
+`dvisvgm:raw <svg beginpicture>…` and `…</svg endpicture>`, specials of their own, and in the DVI of
+that diagram they come as they should. dvi2html joins raw specials that come one after another into
+one string, and an empty cell is a picture with nothing in it, so its beginning and its end reach
+putSVG together. putSVG counted the tags of the whole string first, which left the count where it
+was, inside the outer picture, and only then decided what to write: the beginning became a second
+root `<svg …>`, the end nothing, and that `<svg>` was never closed. It also rewrote only the first
+marker of each kind in a string. A third patch to dvi2html (scripts/dvi2html-patch.mjs) takes the
+tags in the order they come, counting as it goes. A string with one marker in it comes out as it
+did, and every fixture of the corpus did.
+
+**Several pictures in one block.** Found while reading #12, whose diagnostics list about twenty
+`error (pipeline)` renders. dvi2html writes each picture at the outermost level as a root of its
+own, so two `\chemfig`s in a block, or two tikzpictures, came out as two documents one after the
+other, which the plugin's parser refuses. Every root of a page has the same opening tag, the page's
+size and a viewBox from its top left corner, and TeX has placed each picture in that frame where it
+set it. `engine-src/roots.ts` joins roots that have only white space between them into the first,
+so each picture keeps its place, side by side or one under the other as LaTeX would print them, and
+the plugin frames what was drawn as it does for one picture. Text TeX sets outside any picture is
+HTML in dvi2html's output, which no SVG holds, and a block with some still fails as before. The worker
+joins them, and smoke.mjs and verify-golden.mjs do too, so the references are what the worker sends.
+
+**A probe taken for a missing file (issue #12).** `\usepackage{chemfig}` over an empty document,
+which draws nothing, showed "tikzlibraryarrows.meta.code.tex is not bundled". pgf's library loader
+looks for `tikzlibrary<name>.code.tex` before `pgflibrary<name>.code.tex`, the engine records the
+miss, and for a run that drew nothing and reported no error the worker blamed the first miss it had.
+TeX says which misses mattered: a file it is to read it tries again under its own area, which the
+fork answers with an empty file whose name TeX prints, `(TeXinputs:"nosuchfile.tex")`, and a probe
+it tries once. `engine-src/probes.ts` counts a miss only when the log shows that second try. With
+no log, when "Capture the TeX log" is off, every miss counts, as before. The block now gets the
+empty-output card, "TeX ran successfully but produced no diagram".
+
+Four fixtures hold this: `tikz-cd-empty-cell`, `two-pictures`, `empty-document` and
+`input-quoted-missing`, the last two with `"expect": "nothing"`, which smoke.mjs and
+verify-worker.mjs now know: no diagram and no TeX error, with the reply's kind held to the fixture.
+A test parses every SVG the corpus records with the plugin's own parser, which would have caught
+the first two. The 44 fixtures that were there already render byte for byte as before. The worker
+is new, and recorded, and `OUTPUT_REVISION` does not move, because no diagram that drew draws
+differently, and the two kinds that did not draw were never cached.
+
+Issues #15 and #16, θ shown as μ and ′ as 0, name plugin version 0.5.2, which is the original
+TikZJax plugin's. This engine draws both diagrams with the right glyphs, cmmi10 U+F0B5 for θ and
+cmsy7 U+F030 for ′. The original's dvi2html puts θ, character 18, at U+00B5, MICRO SIGN, and ′,
+character 48, at U+0030, so a fallback font shows exactly µ and 0, which these PUA codepoints could
+not look like. Nothing was changed for them.
+
+---
+
 ## Open, still needing a human
 
 1. ~~**An iOS device to test on.**~~ **Resolved 2026-08-31: the maintainer has an iPhone and an

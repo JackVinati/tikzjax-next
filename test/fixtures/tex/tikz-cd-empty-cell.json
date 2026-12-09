@@ -1,0 +1,4 @@
+{
+  "dataset": { "texPackages": { "tikz-cd": "" } },
+  "note": "Empty cells, between two & and at the end of a row (issue #17). An empty cell is a picture with nothing in it, whose beginning and end reach dvi2html in one raw string; dvi2html wrote its beginning as a second root <svg> and never closed it, and the block failed as markup. The third dvi2html patch takes the markers in order (D43)."
+}
