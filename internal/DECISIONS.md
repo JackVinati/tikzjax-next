@@ -4325,8 +4325,9 @@ private-use code, U+F000 above those, and the shipped faces have their glyphs th
 Unicode, at the code for the glyph's name. So an imported diagram drew its letters and digits right
 by the second mapping, and almost everything else wrong: θ (cmmi10, 18) at 181, MICRO SIGN, where
 no face here has it, so the platform's µ; ′ (cmsy7, 48) at the code of 0, which cmsy7 has no glyph
-for, so a fallback 0; Ω at 173 nothing; the minus sign at 161 ¡. Rendered in headless Chromium with
-the shipped faces, each of these shows as said. Editing the block changed its key, so it was no
+for, so a fallback 0; Ω at 173, which the original moved to 172, NOT SIGN, before it stored a
+diagram, so a fallback ¬; the minus sign at 161 ¡. Rendered in headless Chromium with the shipped
+faces, each of these shows as said. Editing the block changed its key, so it was no
 longer in the old cache and was compiled here, right. The import is on by default, so this is every
 user who came from the original plugin, on every imported diagram with a symbol in it.
 
@@ -4334,10 +4335,16 @@ user who came from the original plugin, on every imported diagram with a symbol 
 `legacy-import` back to TeX's character and on to the code this dvi2html writes for it: BaKoMa's,
 or, for the few characters where dvi2html's own table has another, the table's (fi and fl at U+FB01
 and U+FB02 in 48 text faces, two characters each in cmtex and cmvtt10, one in msbm). 172 is read as
-173, since this pipeline's `entities` stage, carried over from the original, had moved 173 there in
-the diagrams already stored, and the old mapping writes nothing at 172. It is applied where a block
+173, since the original stored 173 there, from its own fix for `\Omega`, and this pipeline's
+`entities` stage, carried over from it, moves any 173 left; the old mapping writes nothing at 172.
+Not in the Washington Cyrillic faces, which the original had metrics for and this plugin ships no
+glyphs of: their letters showed in the platform's font, transliterated but readable, and moved they
+would show as nothing. It is applied where a block
 takes an artifact from the cache: a record read from the old cache is moved before the pipeline, and
-one an earlier release imported and stored is repaired and stored again, once; and by
+one an earlier release imported and stored is repaired and stored again, once, with its box dropped
+for the next mount to measure, as a stale box is (D42): it was measured with the wrong characters on
+screen, in fallback fonts of other widths and depths, ∞ a `1`, a large sum a `P` above the
+baseline; and by
 `standaloneMarkup`, so Copy SVG and the other commands hand out a stored one repaired before any
 mount. Every code it writes is outside what it reads, so it changes nothing a second time, and a
 diagram this engine rendered is never passed to it. Nothing is compiled again, and `OUTPUT_REVISION`
@@ -4348,6 +4355,11 @@ made changes.
 each of its characters written as the original wrote it and moved comes out at the code the patched
 dvi2html writes, 112 faces. D43's reading, that the original plugin drew #15's diagram, was wrong
 by one step: its codes were in the diagram, but TikZJax Next had drawn it, from the old cache.
+
+Two reviewers went over the change before the release. They found the stale box above, that Ω
+showed as ¬ and not as nothing, as this record first said, the Cyrillic faces, and that a reference
+to no character, which only a damaged store holds, threw out of the lookup and left the block
+waiting; such a `<text>` is now left as it is. All four were fixed before the tag.
 
 For users until the release: turn off "Reuse the previous plugin's cache" and press Clear next to
 "Cached diagrams"; the diagrams compile again here.

@@ -1,5 +1,7 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
-import { legacyGlyphsToCurrent, withCurrentGlyphs } from '../src/cache/legacy-glyphs';
+import { BOUNDS_RULE } from '../src/block/mount';
+import { legacyGlyphsToCurrent, NOT_SHIPPED, withCurrentGlyphs } from '../src/cache/legacy-glyphs';
 import { artifact } from './stubs/processor';
 
 /*
@@ -77,5 +79,46 @@ describe('withCurrentGlyphs', () => {
 	it('never touches a diagram this plugin rendered', () => {
 		const rendered = artifact({ origin: 'render', template: `<svg>${text('cmmi10', 'µ')}</svg>` });
 		expect(withCurrentGlyphs(rendered)).toBe(rendered);
+	});
+});
+
+describe('what the review before 0.2.5 found', () => {
+	it('sends a repaired diagram back to the engine’s frame, measured with the wrong characters', () => {
+		const stored = artifact({
+			origin: 'legacy-import',
+			template: `<svg>${text('cmsy10', '1')}</svg>`,
+			viewBox: '0 0 30 10',
+			w: 30,
+			h: 10,
+			bounds: BOUNDS_RULE,
+		});
+		const repaired = withCurrentGlyphs(stored);
+		expect(repaired).toMatchObject({ viewBox: null, w: 0, h: 0, bounds: undefined });
+		// Measured again and stored, it is left alone from then on.
+		const measured = { ...repaired, viewBox: '0 0 34 10', w: 34, h: 10, bounds: BOUNDS_RULE };
+		expect(withCurrentGlyphs(measured)).toBe(measured);
+	});
+
+	it('leaves the faces this plugin ships no glyphs of, whose letters still read', () => {
+		const cyrillic = text('wncyr10', 'Privet');
+		expect(legacyGlyphsToCurrent(cyrillic)).toBe(cyrillic);
+		expect(texts(legacyGlyphsToCurrent(`${cyrillic}${text('cmr10', 'P')}`))).toEqual([
+			hex('Privet'),
+			['f050'],
+		]);
+	});
+
+	it('names no face that ships as one that does not', () => {
+		const shipped = Object.keys(import.meta.glob('../engine-build/out/dist/fonts/*.woff2')).map((path) =>
+			path.slice(path.lastIndexOf('/') + 1, -'.woff2'.length),
+		);
+		expect(shipped.length).toBeGreaterThan(100);
+		expect(shipped.filter((face) => NOT_SHIPPED.test(face))).toEqual([]);
+	});
+
+	it('leaves a text with a reference to no character as it is, rather than throw', () => {
+		const damaged = text('cmr10', '&#1114112;&#x110000;µ');
+		expect(() => legacyGlyphsToCurrent(damaged)).not.toThrow();
+		expect(legacyGlyphsToCurrent(damaged)).toBe(damaged);
 	});
 });

@@ -12,15 +12,20 @@ import type { Artifact } from '../types';
  * taken from the previous plugin's cache (cache/index.ts, the L3 read-through) drew its letters and
  * digits right, by that second mapping, and nearly everything else wrong: θ in cmmi10 is 18, which
  * the previous plugin wrote at 181, MICRO SIGN, and so it showed µ; ′ in cmsy7 is 48, written at
- * the code of the digit 0, which cmsy7 has no glyph for, so it showed 0; Ω at 173 showed nothing,
- * and the minus sign at 161 showed ¡ (issues #15 and #16).
+ * the code of the digit 0, which cmsy7 has no glyph for, so it showed 0; Ω, at 173 and moved to 172
+ * by the previous plugin's own soft-hyphen remap before it stored a diagram, showed ¬; and the minus
+ * sign at 161 showed ¡ (issues #15 and #16).
  *
  * So the characters of every `<text>` of an imported diagram are taken back to TeX's character and
  * written as this plugin's dvi2html writes it: at BaKoMa's code, or, for the few characters where
  * dvi2html's own table says otherwise, where the table says (EXCEPTIONS, which test/legacy-glyphs
- * holds to the table). 172 is taken for 173: the old plugin's soft-hyphen remap, which this
- * pipeline's `entities` stage carries over, had already moved it there in an imported diagram
- * stored before this, and the old mapping writes no character at 172 itself.
+ * holds to the table). 172 is taken for 173: the previous plugin stored 173 there, from its fix for
+ * \Omega, and this pipeline's `entities` stage, which carries that fix over, moves any 173 left
+ * there too. The old mapping writes no character at 172 itself.
+ *
+ * Not in the faces this plugin does not ship (NOT_SHIPPED): the previous plugin's dvi2html had
+ * metrics for the Washington Cyrillic faces, which have no glyphs here at any code. Their letters
+ * showed in the platform's font, transliterated but readable, and moved they would show as nothing.
  *
  * It is done to the template string, both to a record read from the old cache and to one already
  * imported and stored, and it is idempotent: every code it writes is outside what it reads, so a
@@ -89,17 +94,33 @@ export function currentCode(face: string, c: number): number {
 	return EXCEPTIONS.get(face)?.get(c) ?? bakoma(c);
 }
 
+/**
+ * The faces the previous plugin's dvi2html had metrics for and this plugin ships no glyphs of: the
+ * Washington Cyrillic faces, and the table's `dummy`. test/legacy-glyphs.test.ts holds that no
+ * shipped face matches.
+ */
+export const NOT_SHIPPED = /^(?:wncy|dummy$)/;
+
 const TEXT = /(<text\b[^>]*>)([^<]*)(<\/text>)/g;
 const FACE = /\sfont-family\s*=\s*(["'])([^"']*)\1/;
 const ENTITY = /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|(amp|lt|gt|quot|apos));/g;
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
-const decode = (text: string): string =>
-	text.replace(ENTITY, (_, dec?: string, hex?: string, name?: string) =>
-		name !== undefined
-			? (NAMED[name] ?? '')
-			: String.fromCodePoint(dec !== undefined ? Number(dec) : parseInt(hex ?? '0', 16)),
-	);
+/**
+ * Text with its references read, or undefined when one refers to no character at all, which only a
+ * damaged store holds: that text is left as it is, rather than throw or be taken for characters.
+ */
+const decode = (text: string): string | undefined => {
+	let damaged = false;
+	const read = text.replace(ENTITY, (whole: string, dec?: string, hex?: string, name?: string) => {
+		if (name !== undefined) return NAMED[name] ?? whole;
+		const code = dec !== undefined ? Number(dec) : parseInt(hex ?? '', 16);
+		if (Number.isInteger(code) && code >= 0 && code <= 0x10ffff) return String.fromCodePoint(code);
+		damaged = true;
+		return whole;
+	});
+	return damaged ? undefined : read;
+};
 
 const encode = (text: string): string =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -108,9 +129,11 @@ const encode = (text: string): string =>
 export function legacyGlyphsToCurrent(markup: string): string {
 	return markup.replace(TEXT, (whole, open: string, content: string, close: string) => {
 		const face = FACE.exec(open)?.[2]?.trim().toLowerCase() ?? '';
+		const read = NOT_SHIPPED.test(face) ? undefined : decode(content);
+		if (read === undefined) return whole;
 		let changed = false;
 		let out = '';
-		for (const ch of decode(content)) {
+		for (const ch of read) {
 			const c = legacyCharacter(ch.codePointAt(0) ?? 0);
 			if (c === undefined) {
 				out += ch;
@@ -123,9 +146,16 @@ export function legacyGlyphsToCurrent(markup: string): string {
 	});
 }
 
-/** An artifact as it is to be shown: one taken from the previous plugin's cache, with its characters moved. */
+/**
+ * An artifact as it is to be shown: one taken from the previous plugin's cache, with its characters
+ * moved. A repaired one goes back to the engine's frame, as block/mount.ts withCurrentBounds does
+ * for a stale box: its box was measured with the wrong characters on screen, in fallback fonts of
+ * other widths and depths (∞ was a '1', a large sum a 'P' that did not reach below the baseline), so
+ * the next mount measures it again and stores the new one.
+ */
 export function withCurrentGlyphs(artifact: Artifact): Artifact {
 	if (artifact.origin !== 'legacy-import') return artifact;
 	const template = legacyGlyphsToCurrent(artifact.template);
-	return template === artifact.template ? artifact : { ...artifact, template, bytes: template.length };
+	if (template === artifact.template) return artifact;
+	return { ...artifact, template, bytes: template.length, viewBox: null, w: 0, h: 0, bounds: undefined };
 }
