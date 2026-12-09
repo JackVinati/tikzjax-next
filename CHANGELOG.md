@@ -3,6 +3,19 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
+## 0.2.5 — 2026-12-09
+
+No diagram this plugin compiled draws differently, and none is compiled again after the update.
+
+- Diagrams taken from the original TikZJax plugin's cache show their symbols right. That plugin
+  stored characters at different codes from the ones this plugin's fonts use, so θ showed as µ, ′ as
+  0, Ω as ¬ and the minus sign as ¡, while letters and digits looked right. The codes are now moved
+  when a diagram is read from that cache, and the diagrams already taken from it are repaired the
+  next time they are shown, from the cache, without compiling; their frame is measured again then,
+  since the right symbols can be wider or reach lower than the wrong ones. Reported in
+  [issue #15](https://github.com/JackVinati/tikzjax-next/issues/15) and
+  [issue #16](https://github.com/JackVinati/tikzjax-next/issues/16).
+
 ## 0.2.4 — 2026-12-09
 
 No diagram that drew before draws differently, and none is compiled again after the update.
