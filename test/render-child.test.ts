@@ -122,7 +122,6 @@ function deps(over: Partial<BlockDeps> = {}): BlockDeps {
 		// in ViewportGate, but it would make every test here a timeout rather than an assertion.
 		observe: (_el, onChange) => onChange(true),
 		unobserve: () => undefined,
-		ensureFonts: () => undefined,
 		debounceMs: 0,
 		now: () => 0,
 		...over,

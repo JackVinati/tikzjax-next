@@ -32,6 +32,14 @@ import prettier from 'eslint-config-prettier';
  */
 const TYPED = ['src/**/*.ts', 'engine-src/*.ts', 'types/**/*.ts'];
 
+/**
+ * Code, which ESLint's and typescript-eslint's recommended rules are for. From eslint-plugin-obsidianmd
+ * 0.6.0 on, the store's config lints manifest.json as JSON too, and a core rule given a JSON file
+ * throws: no-irregular-whitespace asks it for its comments, and the whole run stops there. The
+ * plugin scopes its own copy of the core rules the same way.
+ */
+const CODE = ['**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx}'];
+
 export default tseslint.config(
 	{
 		ignores: [
@@ -58,8 +66,9 @@ export default tseslint.config(
 		],
 	},
 
-	js.configs.recommended,
-	...tseslint.configs.recommended,
+	{ files: CODE, ...js.configs.recommended },
+	// An entry that names its own files keeps them.
+	...tseslint.configs.recommended.map((config) => ({ files: CODE, ...config })),
 
 	// Taken whole. Splitting it with .map() separates the plugin registration from the rules that
 	// name it, and ESLint then cannot resolve `obsidianmd/...` at all.

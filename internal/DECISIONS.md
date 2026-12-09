@@ -4366,6 +4366,64 @@ For users until the release: turn off "Reuse the previous plugin's cache" and pr
 
 ---
 
+## D45 — eslint-plugin-obsidianmd 0.6.0: every face in styles.css, and JS rules for code only
+
+**Amends DESIGN.md §7.10, the styles.css split.**
+
+**Date of record: 2026-12-09.** Dependabot's update of the store's lint rules, eslint-plugin-obsidianmd
+0.4.2 to 0.6.0 (PRs #19 and #21), failed CI with ESLint crashing: "Error while loading rule
+'no-irregular-whitespace': sourceCode.getAllComments is not a function", on manifest.json.
+
+From 0.6.0 the plugin's recommended config lints manifest.json as JSON, with `@eslint/json`, and our
+config applied ESLint's and typescript-eslint's recommended rules to every file, so a rule written
+for JavaScript was given a JSON file and threw; the plugin scopes its own copy of the core rules to
+code for that reason. Ours are now scoped the same way, to `**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx}`.
+
+With the run working, 0.6.0 reported what it finds in this code: one error and three warnings.
+
+- **`obsidianmd/no-forbidden-elements`, an error:** `ensureFonts` (src/platform/context.ts) put the
+  cold faces, the 140 that were not in styles.css (scripts/gen-styles.mjs), in a `<style>` element
+  in each document a diagram mounted in, and the rules no longer allow one: "use a styles.css file
+  instead". Every face is now in styles.css, and `ensureFonts` is gone.
+
+  FontFace objects were tried first, and taken back before any release. They are what the rule
+  allows in place of the element, and in the window a diagram mounts in they load and draw the same,
+  checked in headless Chromium on four cold faces. But the element did more than that window
+  needed, and two reviewers found what, in Obsidian 1.15.1's own app.js. Obsidian copies every
+  `<style>` of the main window's head into each pop-out and keeps the copies in step, so a diagram
+  already drawn and then moved to a new window ("Move to new window", or a tab dragged out) kept its
+  faces; a FontFace is in no element, and that diagram lost them. On a phone or tablet, Export to PDF
+  renders the note in the main window and hands the system's printer a page serialized from it, with
+  a copy of the head and its `<style>` elements and no script; FontFace objects are not serialized,
+  so every cold glyph in the PDF would have fallen back. An exporter that reads `document.styleSheets`
+  sees no FontFace either.
+
+  styles.css is in all of these, because Obsidian loads it as a `<style>` element itself. What it
+  costs, measured in headless Chromium on the stylesheet the build writes, 2,025 KB where the core
+  faces made 194: parsing and applying it took 11.4 ms where it took 1.2, and 90 ms where it took
+  11 with the CPU slowed six times over, about a phone's, once per launch and per window. The
+  original plugin parsed 4.8 MB of TrueType faces at every launch (upstream #111, #91, #74), which
+  is what the split had avoided. main.js no longer carries the faces: 10.4 MB where it was 12.2, so
+  what an install downloads is about the same.
+
+  The exports were missing faces too. Copy and Save SVG and Finalize embed the faces the diagram
+  names (svg/freeze.ts), and they were handed the stylesheet main.js carried, the cold faces alone:
+  an exported diagram embedded none of the twelve core faces it used most, cmr10 and cmmi10 among
+  them, and outside Obsidian drew that text in another face. They now read the `@font-face` rules of
+  the main window's stylesheets (src/platform/fonts.ts), which hold every face. The zoom view, which
+  shows the diagram in Obsidian, has every face wherever it opens, where in a pop-out that no
+  diagram had mounted in it had none of the cold ones.
+- **`obsidianmd/prefer-active-doc`, twice:** the off-screen holder that warming a note renders into,
+  and the mobile teardown's `visibilitychange` listener, used the global `document`. Both mean the
+  main window, which `activeDocument` does not (it follows focus, and this config forbids it in
+  src/ for that reason), so both now name it as `app.workspace.containerEl.doc`.
+- **`obsidianmd/prefer-instanceof`:** the zoom view's `instanceof SVGElement` is Obsidian's
+  cross-window `instanceOf`, since the zoom view can open in a pop-out.
+
+With these, 0.6.0 reports nothing, and 0.4.2 what it reported before.
+
+---
+
 ## Open, still needing a human
 
 1. ~~**An iOS device to test on.**~~ **Resolved 2026-08-31: the maintainer has an iPhone and an

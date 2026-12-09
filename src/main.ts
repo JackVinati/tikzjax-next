@@ -1,12 +1,11 @@
 import { Notice, Platform, Plugin } from 'obsidian';
-import { COLD_FONT_CSS } from 'virtual:fonts';
 import { ENGINE_ID } from 'virtual:engine';
 
 import { TexError, type Budgets, type TexResult } from './types';
 import type { EngineInventory, JitState } from '../engine-src/protocol';
 import { WorkerHost } from './engine/worker-host';
 import { budgetsFor, engineCount, snapshotBytes, storedRunBytes } from './platform/budgets';
-import { ensureFonts } from './platform/context';
+import { documentFontCss } from './platform/fonts';
 import { device, webViewFeatures } from './platform/device';
 import { BUILT_VERSION } from './platform/version';
 import { DiagramCache } from './cache';
@@ -57,7 +56,6 @@ export default class TikzjaxNextPlugin extends Plugin {
 	private queue: RenderQueue<TexJobSpec, TexResult> | null = null;
 	private viewport: ViewportGate | null = null;
 	private budgets: Budgets = budgetsFor(false);
-	private readonly touchedDocuments = new Set<Document>();
 	private preamble: PreambleService | null = null;
 
 	/** A bounded ring for the diagnostics view. Never persisted. */
@@ -184,17 +182,6 @@ export default class TikzjaxNextPlugin extends Plugin {
 				svgo: null,
 				observe: (el, onChange) => this.viewport?.observe(el, onChange),
 				unobserve: (el) => this.viewport?.unobserve(el),
-				ensureFonts: (doc) => {
-					// Only the documents still open are worth keeping for the unload sweep. Every PDF
-					// export's popup used to stay here, with the fonts injected into it, until the
-					// plugin unloaded — the one thing platform/context.ts says this must not do.
-					for (const touched of this.touchedDocuments) {
-						const view = touched.defaultView;
-						if (!view || view.closed) this.touchedDocuments.delete(touched);
-					}
-					this.touchedDocuments.add(doc);
-					ensureFonts(doc, COLD_FONT_CSS);
-				},
 				now: () => Date.now(),
 				timers,
 				preamble: this.preamble,
@@ -276,7 +263,8 @@ export default class TikzjaxNextPlugin extends Plugin {
 					cache,
 				}),
 			warmNote: (file, signal) => this.warmNote(file, signal),
-			fontCss: () => COLD_FONT_CSS,
+			// Every face is in styles.css, which the main window has as a stylesheet (platform/fonts.ts).
+			fontCss: () => documentFontCss(this.app.workspace.containerEl.doc),
 			openDebugView: () => this.openDebugView(),
 		});
 
@@ -368,7 +356,9 @@ export default class TikzjaxNextPlugin extends Plugin {
 		// The processor renders whatever is in here eagerly, whatever its lazy mode: no viewport
 		// will ever see it.
 		const holder = createDiv({ cls: OFFSCREEN_CLASS });
-		document.body.appendChild(holder);
+		// The main window's, named as the workspace's rather than as the global the store's rules
+		// flag: whichever window has focus, this holder is the same off-screen one.
+		this.app.workspace.containerEl.doc.body.appendChild(holder);
 
 		// A throwaway Component, NOT `this`.
 		//
@@ -430,8 +420,6 @@ export default class TikzjaxNextPlugin extends Plugin {
 		host?.dispose();
 		this.cache?.dispose();
 		this.runs?.close();
-		for (const doc of this.touchedDocuments) doc.getElementById('tikzjax-fonts')?.remove();
-		this.touchedDocuments.clear();
 	}
 
 	/**
@@ -576,8 +564,10 @@ export default class TikzjaxNextPlugin extends Plugin {
 	 */
 	private registerTeardown(): void {
 		if (!Platform.isMobile) return;
-		this.registerDomEvent(document, 'visibilitychange', () => {
-			if (document.visibilityState !== 'hidden') {
+		// The app's one window on a phone, named as the workspace's rather than as the global.
+		const doc = this.app.workspace.containerEl.doc;
+		this.registerDomEvent(doc, 'visibilitychange', () => {
+			if (doc.visibilityState !== 'hidden') {
 				this.queue?.resume();
 				return;
 			}

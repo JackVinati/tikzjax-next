@@ -44,7 +44,6 @@ export interface ProcessorDeps {
 	svgo: BlockDeps['svgo'];
 	observe: BlockDeps['observe'];
 	unobserve: BlockDeps['unobserve'];
-	ensureFonts: BlockDeps['ensureFonts'];
 	now: () => number;
 	/** For the deadline of a PDF export's total budget. */
 	timers: QueueTimers;
@@ -238,7 +237,6 @@ function attach(
 			svgo: deps.svgo,
 			observe: deps.observe,
 			unobserve: deps.unobserve,
-			ensureFonts: deps.ensureFonts,
 			debounceMs: deps.budgets.debounceMs,
 			editing: editing === undefined ? undefined : () => editing.by(spec.key),
 			shown: editing === undefined ? undefined : () => editing.shown(spec.key),

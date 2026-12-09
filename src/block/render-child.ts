@@ -119,7 +119,6 @@ export interface BlockDeps {
 	/** `escaped`: no record ever came and the gate gave up waiting (block/viewport.ts). */
 	observe: (el: HTMLElement, onChange: (visible: boolean, escaped?: boolean) => void) => void;
 	unobserve: (el: HTMLElement) => void;
-	ensureFonts: (doc: Document) => void;
 	/** How long a block being typed in waits for the typing to pause. */
 	debounceMs: number;
 	/**
@@ -688,7 +687,6 @@ export class TikzBlock extends MarkdownRenderChild {
 	private mount(): void {
 		if (this.state.unloaded || !this.artifact) return;
 
-		this.deps.ensureFonts(this.body.doc);
 		// Replaces whatever the wrapper held — the spinner, and before this, on a Retry or a
 		// "Render diagram" press, the card or the button, which stayed up under the diagram.
 		this.placeholder = null;

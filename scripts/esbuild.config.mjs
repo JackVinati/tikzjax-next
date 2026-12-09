@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import esbuild from 'esbuild';
 import { buildWorker as buildEngineWorker, engineIsBuilt } from './engine-assets.mjs';
-import { buildStyles, fontsPlugin } from './gen-styles.mjs';
+import { buildStyles } from './gen-styles.mjs';
 import { assertMobileSafe } from './check-mobile.mjs';
 import { banners } from './banner.mjs';
 import { versionDefine } from './plugin-version.mjs';
@@ -81,10 +81,7 @@ const {
 const styles = buildStyles(root, banner.css);
 {
 	const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
-	console.log(
-		`  styles.css ${kb(styles.coreBytes)} (${styles.core} core faces) + ` +
-			`${kb(styles.coldBytes)} cold in main.js (${styles.cold} faces)`,
-	);
+	console.log(`  styles.css ${kb(styles.css.length)} (${styles.faces} TeX faces)`);
 }
 
 /** Resolves `virtual:engine` to the built worker and its payload, which stay out of the source tree. */
@@ -145,7 +142,7 @@ const options = {
 	legalComments: 'none',
 	treeShaking: true,
 	logLevel: 'info',
-	plugins: [virtualEngine, fontsPlugin(root, styles.coldCss), deploy],
+	plugins: [virtualEngine, deploy],
 };
 
 if (prod) {

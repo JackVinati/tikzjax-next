@@ -84,7 +84,6 @@ export function processorDeps(over: Partial<ProcessorDeps> = {}, app = fakeApp()
 		svgo: null,
 		observe: () => undefined,
 		unobserve: () => undefined,
-		ensureFonts: () => undefined,
 		now: timers.time,
 		timers,
 		preamble: new PreambleService(app, (text) => String(text.length)),

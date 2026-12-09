@@ -104,6 +104,17 @@ export function installObsidianDom(window: Window & typeof globalThis): void {
 		Object.assign(this.style, styles);
 	};
 
+	// Obsidian's cross-window `instanceof`. In one window, which is all a test has, it is `instanceof`.
+	if (!Object.getOwnPropertyDescriptor(nodeProto, 'instanceOf')) {
+		Object.defineProperty(nodeProto, 'instanceOf', {
+			value(this: Node, type: abstract new (...args: never[]) => unknown): boolean {
+				return this instanceof type;
+			},
+			configurable: true,
+			writable: true,
+		});
+	}
+
 	// `el.doc` and `el.win`, which the plugin uses instead of the globals so a pop-out or the PDF
 	// export popup resolves to ITS document rather than the focused one.
 	if (!Object.getOwnPropertyDescriptor(nodeProto, 'doc')) {

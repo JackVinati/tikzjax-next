@@ -1,41 +1,27 @@
 /**
- * Builds styles.css, and splits the TeX fonts.
+ * Builds styles.css: the plugin's CSS and every TeX face, as base64 WOFF2 @font-face rules.
  *
- * The shipped plugin's styles.css is 4,791,337 bytes of which ~15 KB is real CSS; the rest is 140
- * base64 TrueType @font-face rules that Obsidian parses into the CSSOM at launch whether or not
- * any note contains a diagram. On iOS that is a launch cost paid by every user for a feature most
- * of them are not using at that moment (upstream #111, #91, #74).
+ * Every face, since 0.2.6 (internal/DECISIONS.md D45). Before, 12 core faces shipped here and the
+ * other 140 were a string in main.js that the plugin put into each document in a `<style>` element
+ * at a diagram's first mount, so that a launch did not parse them. The community store's rules no
+ * longer allow a plugin to create a `<style>` element, and the alternative that avoids one, FontFace
+ * objects added per document, reaches only the document it is added to: Obsidian copies the
+ * `<style>` elements of the main window into every pop-out and into the page a PDF export prints,
+ * on a phone or tablet a page serialized for the system's printer, and a FontFace is in neither.
+ * styles.css is in all of them, because Obsidian loads it as such an element itself.
  *
- * So: a small core of faces ships in styles.css, and the rest becomes a cold string in main.js
- * injected per-Document on FIRST MOUNT. The distinction matters — a cache hit mounts without
- * rendering, and a PDF export mounts cached diagrams almost exclusively, so keying injection on
- * "first render" would ship PDFs with fallback glyphs.
+ * What it costs, measured in headless Chromium on the stylesheet this writes (2,025 KB against
+ * 194 KB): 11.4 ms to parse and apply it where the core faces alone took 1.2 ms, and 90 ms against
+ * 11 ms with the CPU slowed six times over, about a phone's. Once per launch and per window. The
+ * original plugin parsed 4,791,337 bytes of TrueType faces at every launch (upstream #111, #91,
+ * #74). main.js no longer carries the faces, so it is 1.9 MB smaller, and what an install
+ * downloads is about the same.
  *
  * Externalising them as sibling files is not an option: Obsidian's community installer fetches
  * only main.js, manifest.json and styles.css.
  */
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-
-/**
- * Faces that appear in almost every diagram: upright/italic/bold roman, math italic, math symbols
- * and large operators, at the three standard optical sizes. Everything else — bold math, sans,
- * typewriter, AMS symbols, script, fraktur, and the many optical sizes — is cold.
- */
-const CORE_FACES = new Set([
-	'cmr5',
-	'cmr7',
-	'cmr10',
-	'cmmi5',
-	'cmmi7',
-	'cmmi10',
-	'cmsy5',
-	'cmsy7',
-	'cmsy10',
-	'cmex10',
-	'cmbx10',
-	'cmti10',
-]);
 
 const faceRule = (family, woff2) =>
 	`@font-face{font-family:${family};src:url(data:font/woff2;base64,${woff2.toString('base64')}) format('woff2');font-display:block}`;
@@ -58,47 +44,16 @@ export function buildStyles(root, banner = '') {
 	const base = readFileSync(join(root, 'src', 'styles', 'base.css'), 'utf8').replace(/\r\n/g, '\n');
 
 	if (!existsSync(distFonts)) {
-		return { css: base, coldCss: '', core: 0, cold: 0, coreBytes: base.length, coldBytes: 0 };
+		return { css: base, faces: 0 };
 	}
 
-	const core = [];
-	const cold = [];
-
+	const faces = [];
 	for (const file of readdirSync(distFonts).sort()) {
 		if (!file.endsWith('.woff2')) continue;
-		const family = file.slice(0, -'.woff2'.length);
-		const rule = faceRule(family, readFileSync(join(distFonts, file)));
-		(CORE_FACES.has(family) ? core : cold).push(rule);
+		faces.push(faceRule(file.slice(0, -'.woff2'.length), readFileSync(join(distFonts, file))));
 	}
 
-	const css = `${banner}${base}\n/* Core TeX faces. The remaining ${cold.length} are injected on first mount; see scripts/gen-styles.mjs. */\n${core.join('\n')}\n`;
-	const coldCss = cold.join('\n');
-
+	const css = `${banner}${base}\n/* The ${faces.length} TeX faces; see scripts/gen-styles.mjs. */\n${faces.join('\n')}\n`;
 	writeFileSync(join(root, 'styles.css'), css, 'utf8');
-
-	return {
-		css,
-		coldCss,
-		core: core.length,
-		cold: cold.length,
-		coreBytes: css.length,
-		coldBytes: coldCss.length,
-	};
-}
-
-/** esbuild plugin exposing the cold faces to the plugin as `virtual:fonts`. */
-export function fontsPlugin(root, coldCss) {
-	return {
-		name: 'virtual-fonts',
-		setup(build) {
-			build.onResolve({ filter: /^virtual:fonts$/ }, () => ({
-				path: 'virtual:fonts',
-				namespace: 'virtual',
-			}));
-			build.onLoad({ filter: /^virtual:fonts$/, namespace: 'virtual' }, () => ({
-				contents: `export const COLD_FONT_CSS = ${JSON.stringify(coldCss)};\n`,
-				loader: 'js',
-			}));
-		},
-	};
+	return { css, faces: faces.length };
 }
