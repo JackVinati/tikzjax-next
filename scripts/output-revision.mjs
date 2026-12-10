@@ -7,9 +7,14 @@
  * The cache key holds OUTPUT_REVISION (src/cache/key.ts), what the engine draws, instead of
  * ENGINE_ID, which build of it drew it. REVISION.json says what that revision stands for: the
  * output the golden corpus recorded for each fixture under it, as one sha256 per fixture over its
- * DVI's sha256, its transcript and its SVG, and the ENGINE_ID of the worker the corpus was last
- * checked against. test/output-revision.test.ts fails when a fixture's recorded output no longer
- * matches, and test/engine-id.test.ts when the worker is not that one.
+ * SVG and TeX's errors, which is what the cache stores of a diagram, and the ENGINE_ID of the worker
+ * the corpus was last checked against. test/output-revision.test.ts fails when a fixture's recorded
+ * output no longer matches, and test/engine-id.test.ts when the worker is not that one. Not the DVI
+ * nor the rest of the transcript: another LaTeX writes its date in both and draws the same
+ * (internal/DECISIONS.md D47), and verify-golden.mjs holds the engine to those.
+ *
+ * PACKAGE_REVISIONS (src/cache/key.ts) is in the key of the blocks that name one of its packages, so
+ * a fixture that names one may change under a new version of it, with OUTPUT_REVISION where it is.
  *
  * --record writes what the corpus and the worker are now, and refuses to write a changed output
  * under the revision it was recorded with: that is exactly the change the revision exists to
@@ -37,18 +42,30 @@ export function outputRevision(root) {
 	return m[1];
 }
 
+/** PACKAGE_REVISIONS as src/cache/key.ts has it, read from the source for the same reason. */
+export function packageRevisions(root) {
+	const text = readFileSync(join(root, 'src', 'cache', 'key.ts'), 'utf8');
+	const body = /export const PACKAGE_REVISIONS[^=]*= \{([^}]*)\};/.exec(text)?.[1];
+	if (body === undefined) throw new Error('src/cache/key.ts has no PACKAGE_REVISIONS');
+	return Object.fromEntries([...body.matchAll(/'?([\w-]+)'?: '([^']+)'/g)].map((m) => [m[1], m[2]]));
+}
+
+/** Which of `packages` a fixture names, in its source or in what its .json asks for. */
+export function packagesNamed(root, fixture, packages) {
+	const text = ['tex', 'json']
+		.map((ext) => join(root, 'test', 'fixtures', 'tex', `${fixture}.${ext}`))
+		.filter((path) => existsSync(path))
+		.map((path) => readFileSync(path, 'utf8'))
+		.join('\n');
+	return Object.keys(packages).filter((name) => text.includes(name));
+}
+
 /**
- * Every fixture's recorded output, as one sha256: the DVI's sha256 from dvi.sha256, the transcript
- * and the SVG, null for a part the fixture does not have. Every fixture has a transcript, so the
- * transcripts are the list.
+ * Every fixture's recorded output, as one sha256: TeX's errors and the SVG, null where there is
+ * none. Every fixture has a transcript, so the transcripts are the list.
  */
 export function goldenOutputs(root) {
 	const dir = join(root, ...GOLDEN);
-	const dvis = new Map();
-	for (const line of readFileSync(join(dir, 'dvi.sha256'), 'utf8').split('\n')) {
-		const m = /^([0-9a-f]{64}) {2}(.+)\.dvi$/.exec(line);
-		if (m) dvis.set(m[2], m[1]);
-	}
 	const outputs = {};
 	for (const file of readdirSync(dir)
 		.filter((f) => f.endsWith('.log'))
@@ -57,8 +74,9 @@ export function goldenOutputs(root) {
 		const svg = join(dir, `${name}.svg`);
 		outputs[name] = sha256(
 			JSON.stringify([
-				dvis.get(name) ?? null,
-				readFileSync(join(dir, file), 'utf8'),
+				readFileSync(join(dir, file), 'utf8')
+					.split('\n')
+					.filter((line) => line.startsWith('! ')),
 				existsSync(svg) ? readFileSync(svg, 'utf8') : null,
 			]),
 		);
@@ -85,8 +103,8 @@ export function compare(record, outputs) {
 
 /**
  * Write REVISION.json for the corpus as it is and the worker `engine`, unless an output changed
- * under the revision it was recorded with. Says what it did; `refused` lists the fixtures that kept
- * it from writing.
+ * under the revisions it was recorded with: OUTPUT_REVISION, and that of a package the fixture
+ * names. Says what it did; `refused` lists the fixtures that kept it from writing.
  */
 export function record(root, engine) {
 	const revision = outputRevision(root);
@@ -94,11 +112,15 @@ export function record(root, engine) {
 	const outputs = goldenOutputs(root);
 	const diff = compare(previous, outputs);
 	const moved = previous === null || previous.revision !== revision;
+	const packages = packageRevisions(root);
+	const stale = diff.changed.filter(
+		(name) => !packagesNamed(root, name, packages).some((p) => previous?.packages?.[p] !== packages[p]),
+	);
 
-	if (!moved && diff.changed.length > 0) return { written: false, refused: diff.changed, ...diff };
+	if (!moved && stale.length > 0) return { written: false, refused: stale, ...diff };
 
 	const sorted = Object.fromEntries(Object.entries(outputs).sort(([a], [b]) => (a < b ? -1 : 1)));
-	const next = { revision, engine, outputs: sorted };
+	const next = { revision, packages, engine, outputs: sorted };
 	writeFileSync(join(root, ...GOLDEN, RECORD), `${JSON.stringify(next, null, 2)}\n`);
 	return { written: true, refused: [], moved, ...diff };
 }
@@ -107,9 +129,11 @@ export function record(root, engine) {
 export function bumpAdvice(changed) {
 	return (
 		`The golden output of ${changed.join(', ')} changed under OUTPUT_REVISION, which would serve ` +
-		'every user the diagrams they cached before it. Move OUTPUT_REVISION in src/cache/key.ts ' +
-		'(the sha256 of the new worker is the convention), then run node scripts/output-revision.mjs ' +
-		'--record. Say in the CHANGELOG that cached diagrams compile once more.'
+		'every user the diagrams they cached before it. If it is a package that draws differently, put ' +
+		'its version in PACKAGE_REVISIONS in src/cache/key.ts; if it is more than that, move ' +
+		'OUTPUT_REVISION there (the sha256 of the new worker is the convention). Then run node ' +
+		'scripts/output-revision.mjs --record, and say in the CHANGELOG which cached diagrams compile ' +
+		'once more.'
 	);
 }
 

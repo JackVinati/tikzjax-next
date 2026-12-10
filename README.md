@@ -358,29 +358,27 @@ line (`1. ```tikz`); copy or save those as SVG instead.
 
 ## What is bundled
 
-The engine is e-TeX with a LaTeX format, built from TeX Live 2023 as Ubuntu 24.04 packages it.
+The engine is e-TeX with a LaTeX format, built from TeX Live 2026 as it was on 9 December 2026.
 The main packages, with the versions the engine reports (Settings → Bundled TeX engine shows them
 for the installed build):
 
 | Package | Version |
 | --- | --- |
-| pgf/TikZ | 3.1.10 |
-| pgfplots, pgfplotstable | 1.18.1 |
-| circuitikz | 1.6.6 |
-| chemfig | 1.66 |
-| siunitx | 3.3.10 |
+| pgf/TikZ | 3.1.12 |
+| pgfplots, pgfplotstable | 1.18.3 |
+| circuitikz | 1.8.7 |
+| chemfig | 1.84 |
+| siunitx | 3.6.8 |
 | tikz-cd | 1.0 |
-| amsmath | 2.17o |
-| expl3 | 2024-01-22 |
-| xparse | 2023-10-10 |
-| standalone class | 1.3b |
-
-0.2.0 and 0.2.1 change the engine, not the packages: these are the versions 0.1.5 had. Newer ones
-come with TeX Live 2026 in 0.3.0.
+| amsmath | 2.18e |
+| LaTeX | 2026-11-01 |
+| expl3 | 2026-12-02 |
+| xparse | 2025-10-09 |
+| standalone class | 1.5a |
 
 Loaded before your block starts: the `standalone` class, `tikz` (with `pgf`) and `xcolor`. Besides
 those, there are 44 packages (counting the ones the others load), 84 TikZ libraries and 16 pgfplots
-libraries, from 249 TeX files. The lists below are taken from the build itself, and a test keeps
+libraries, from 252 TeX files. The lists below are taken from the build itself, and a test keeps
 them in step with it.
 
 **Packages**, for `\usepackage` or `%!tikz packages=`, including the ones the others load:
@@ -396,18 +394,18 @@ them in step with it.
 
 `3d` `angles` `animations` `arrows` `arrows.meta` `automata` `babel` `backgrounds` `bbox` `bending`
 `calc` `calendar` `cd` `chains` `circuits` `circuits.ee` `circuits.ee.IEC` `circuits.logic`
-`circuits.logic.CDH` `circuits.logic.IEC` `circuits.logic.US` `curvilinear` `datavisualization`
-`datavisualization.3d` `datavisualization.barcharts` `datavisualization.formats.functions`
-`datavisualization.polar` `datavisualization.sparklines` `decorations` `decorations.footprints`
-`decorations.fractals` `decorations.markings` `decorations.pathmorphing`
-`decorations.pathreplacing` `decorations.shapes` `decorations.softclip` `decorations.text` `er`
-`external` `fadings` `feynhand` `fillbetween` `fit` `fixedpointarithmetic` `folding` `fpu`
-`graphs` `graphs.standard` `intersections` `lindenmayersystems` `math` `matrix` `mindmap`
-`patterns` `patterns.meta` `perspective` `petri` `plothandlers` `plotmarks` `positioning` `quotes`
-`rdf` `scopes` `shadings` `shadows` `shapes` `shapes.arrows` `shapes.callouts` `shapes.gates.ee`
-`shapes.gates.ee.IEC` `shapes.gates.logic` `shapes.gates.logic.IEC` `shapes.gates.logic.US`
-`shapes.geometric` `shapes.misc` `shapes.multipart` `shapes.symbols` `snakes` `spy` `svg.path`
-`through` `trees` `turtle` `views`
+`circuits.logic.CDH` `circuits.logic.IEC` `circuits.logic.US` `colorbrewer` `colortol` `curvilinear`
+`datavisualization` `datavisualization.3d` `datavisualization.barcharts`
+`datavisualization.formats.functions` `datavisualization.polar` `datavisualization.sparklines`
+`dateplot` `decorations` `decorations.footprints` `decorations.fractals` `decorations.markings`
+`decorations.pathmorphing` `decorations.pathreplacing` `decorations.shapes` `decorations.softclip`
+`decorations.text` `er` `external` `fadings` `feynhand` `fillbetween` `fit` `fixedpointarithmetic`
+`folding` `fpu` `graphs` `graphs.standard` `intersections` `lindenmayersystems` `math` `matrix`
+`mindmap` `patterns` `patterns.meta` `perspective` `petri` `plothandlers` `plotmarks` `positioning`
+`quotes` `rdf` `scopes` `shadings` `shadows` `shapes` `shapes.arrows` `shapes.callouts`
+`shapes.gates.ee` `shapes.gates.ee.IEC` `shapes.gates.logic` `shapes.gates.logic.IEC`
+`shapes.gates.logic.US` `shapes.geometric` `shapes.misc` `shapes.multipart` `shapes.symbols`
+`snakes` `spy` `svg.path` `through` `trees` `turtle` `views`
 
 **pgfplots libraries**, for `\usepgfplotslibrary`:
 

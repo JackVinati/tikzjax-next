@@ -1,7 +1,7 @@
 /**
  * Runs the engine build container and drops its artifacts in engine-build/out.
  *
- *   node scripts/engine-run.mjs [apt|net]
+ *   node scripts/engine-run.mjs
  *
  * A wrapper rather than a plain npm script because the bind mount needs an absolute host path,
  * and `$PWD` is not expanded by the shell npm uses on Windows — `docker run -v "$PWD/..."` fails
@@ -12,12 +12,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
-
-const flavour = process.argv[2] ?? 'apt';
-if (flavour !== 'apt' && flavour !== 'net') {
-	console.error(`unknown flavour "${flavour}" — expected apt or net`);
-	process.exit(2);
-}
 
 const root = resolve(import.meta.dirname, '..');
 const out = join(root, 'engine-build', 'out');
@@ -35,7 +29,7 @@ const ids =
 		? ['-e', `HOST_UID=${process.getuid()}`, '-e', `HOST_GID=${process.getgid()}`]
 		: [];
 
-const args = ['run', '--rm', '-v', `${out}:/out`, ...ids, `tikzjax-engine:${flavour}`];
+const args = ['run', '--rm', '-v', `${out}:/out`, ...ids, 'tikzjax-engine'];
 console.log(`docker ${args.join(' ')}`);
 
 const result = spawnSync('docker', args, {

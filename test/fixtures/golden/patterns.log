@@ -1,9 +1,9 @@
 This is e-TeX, Version 3.141592653-2.6 (preloaded format=latex 2026.1.1)
 **entering extended mode
 (input.tex
-LaTeX2e <2023-11-01> patch level 1
-L3 programming layer <2024-01-22>
-(tikzlibrarypatterns.code.tex (pgflibrarypatterns.code.tex))
+LaTeX2e <2026-11-01>
+L3 programming layer <2026-12-02>
+("tikzlibrarypatterns.code.tex" ("pgflibrarypatterns.code.tex"))
 ("l3backend-dvips.def")
 No file input.aux.
 Package pgf Warning: Your graphic driver pgfsys-ximera.def does not support svg
@@ -227,5 +227,5 @@ Missing character: There is no o in font nullfont!
 Missing character: There is no l in font nullfont!
 Missing character: There is no > in font nullfont!
 [1] (input.aux) )
-Output written on input.dvi (1 page, 1176 bytes).
+Output written on input.dvi (1 page, 1208 bytes).
 Transcript written on input.log.

@@ -3,7 +3,7 @@
 # recording every file it opens.
 #
 #   docker run --rm -v "$PWD/test/fixtures/tex:/fixtures:ro" \
-#              -v "$PWD/engine-build:/emit" tikzjax-engine:apt /opt/engine-build/collect-tex-files.sh
+#              -v "$PWD/engine-build:/emit" tikzjax-engine /opt/engine-build/collect-tex-files.sh
 #
 # Why this exists. Hand-maintaining the list does not work: `\usepgfplotslibrary{fillbetween}`
 # pulls tikzlibrarypgfplots.fillbetween -> tikzlibraryfillbetween -> pgflibraryfillbetween, and
@@ -19,7 +19,7 @@ set -Eeuo pipefail
 shopt -s nullglob
 
 FIXTURES=${FIXTURES:-/fixtures}
-EMIT=${EMIT:-/emit}
+export EMIT=${EMIT:-/emit}
 WORK=$(mktemp -d)
 
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }

@@ -27,6 +27,15 @@
   "pgflibrarypgfplots.colortol.code.tex",
 
   "//",
+  "// The same three libraries loaded as TikZ's, which their manual allows too and which colorbrewer",
+  "// and colortol support without pgfplots, for their colour names alone.",
+  "//",
+
+  "tikzlibrarycolorbrewer.code.tex",
+  "tikzlibrarycolortol.code.tex",
+  "tikzlibrarydateplot.code.tex",
+
+  "//",
   "// pgfplotstable.sty is a wrapper: it \\inputs pgfplotstable.code.tex, which \\inputs",
   "// pgfplotstable.coltype.code.tex. With the .sty alone \\usepackage{pgfplotstable} stopped at",
   "// `I can't find file pgfplotstable.code.tex'. The test/fixtures/tex/pgfplotstable fixture loads it.",

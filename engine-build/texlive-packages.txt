@@ -1,0 +1,64 @@
+# The TeX Live packages the engine image installs, with what they depend on. One per line.
+#
+# Named one by one and not by collection: everything here is either read while the engine is built or
+# bundled in it, so the list is what a review of an update has to read, and the image takes about a
+# hundred small downloads from an archive volunteers run instead of five thousand.
+#
+# To bundle a file of a package that is not here, add the package here and the file to
+# tex-files.extra.json or a fixture that uses it. A file nothing installs stops the build.
+
+# Programs: latex for collect-tex-files.sh, tie and tangle for web2js.
+latex-bin
+tie
+web
+
+# Read while the format is made, so already inside core.dump.
+firstaid
+graphics
+graphics-cfg
+graphics-def
+hyphen-base
+iftex
+l3kernel
+l3packages
+latex
+latex-fonts
+latexconfig
+standalone
+tools
+unicode-data
+xcolor
+xkeyval
+
+# Bundled.
+amsfonts
+amsmath
+atveryend
+chemfig
+circuitikz
+ec
+elocalloc
+environ
+etoolbox
+forest
+hf-tikz
+infwarerr
+inlinedef
+jknapltx
+ltxcmds
+mathtools
+pdftexcmds
+pgf
+pgfopts
+pgfplots
+preview
+rsfs
+simplekv
+siunitx
+tikz-3dplot
+tikz-bbox
+tikz-cd
+tikz-feynhand
+translations
+trimspaces
+xargs

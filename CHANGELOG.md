@@ -3,6 +3,22 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
+## 0.3.0 — unreleased
+
+Diagrams that use circuitikz, chemfig or siunitx are compiled once more after the update, since new
+versions of those packages draw some symbols differently. No other diagram is.
+
+- TeX Live 2026, where it was TeX Live 2023: LaTeX of November 2026, pgf and TikZ 3.1.12, pgfplots
+  1.18.3, circuitikz 1.8.7, chemfig 1.84, siunitx 3.6.8, amsmath 2.18 and mathtools 1.32. I drew the
+  examples of the packages' own manuals with both, 5,665 of them: every one that drew before still
+  does, 128 more do now, and those of pgf and pgfplots look the same.
+- siunitx keeps the sign of an angle with no degrees: `\ang{-0;1;}` is −1′, where it was 0°1′.
+- `\usetikzlibrary` finds `colorbrewer`, `colortol` and `dateplot`, which only `\usepgfplotslibrary`
+  found before.
+- `main.js` is 6.3 MB, where it was 10.4 MB. What went is mostly hyphenation patterns for Greek, which
+  nothing in the plugin could use.
+- TeX takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one.
+
 ## 0.2.7 — 2026-12-10
 
 No diagram that drew without an error draws differently, and none of those is compiled again after

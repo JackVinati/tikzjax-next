@@ -73,9 +73,9 @@ describe('the parts of the memory a run can have written', () => {
 		// The string literals, as a guard, and the stack from where it went down to the top.
 		expect(covers(spans, layout.globalsEnd, layout.dataEnd)).toBe(true);
 		expect(covers(spans, top - 64, top)).toBe(true);
-		// About 26.5 MiB on the committed dump, of the 156.25 a new Memory would be.
-		expect(total(spans)).toBeGreaterThan(20 * 1048576);
-		expect(total(spans)).toBeLessThan(32 * 1048576);
+		// About 17.6 MiB on the committed dump, of the 156.25 a new Memory would be.
+		expect(total(spans)).toBeGreaterThan(12 * 1048576);
+		expect(total(spans)).toBeLessThan(24 * 1048576);
 	});
 
 	it("follow TeX's counters into its big arrays, and no further", () => {

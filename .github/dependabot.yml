@@ -53,10 +53,10 @@ updates:
       # version it points at checked on the registry.
       - dependency-name: tsgo
 
-  # The engine image. Its base is part of the engine: a different Ubuntu is a different TeX Live and
-  # a different core.dump, adopted deliberately with a rebuilt engine-build/out (D12). Interim
-  # releases look like minor versions to Dependabot (24.04 -> 24.10), so both are ignored and the base
-  # moves by hand. The entry stays so anything else this Dockerfile comes to pull from is watched.
+  # The engine image. Its TeX is TeX Live of a fixed day and not Ubuntu's (D47), but the base still
+  # compiles what the build runs, so it moves by hand, with a rebuilt engine-build/out (D12). Interim
+  # releases look like minor versions to Dependabot (26.04 -> 26.10), so both are ignored. The entry
+  # stays so anything else this Dockerfile comes to pull from is watched.
   - package-ecosystem: docker
     directory: /engine-build
     schedule:

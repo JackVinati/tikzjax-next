@@ -68,9 +68,9 @@ describe('what a save compares', () => {
 		// resumes does not return to.
 		expect(spans[spans.length - 1]![1]).toBeLessThanOrEqual(layout.globalsEnd + BLOCK);
 		const total = spans.reduce((n, [a, b]) => n + b - a, 0);
-		// About 26.5 MiB on the committed dump, as for the reset.
-		expect(total).toBeGreaterThan(20 * 1048576);
-		expect(total).toBeLessThan(32 * 1048576);
+		// About 17.6 MiB on the committed dump, as for the reset.
+		expect(total).toBeGreaterThan(12 * 1048576);
+		expect(total).toBeLessThan(24 * 1048576);
 		const eqtb = layout.variables.eqtb!.offset;
 		expect(spans.some(([a, b]) => a <= eqtb && eqtb < b)).toBe(true);
 	});

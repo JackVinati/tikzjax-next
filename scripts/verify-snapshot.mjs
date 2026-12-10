@@ -182,7 +182,7 @@ async function runTeX(text, logging, files, { save = false, resume = null, garba
 	if (logging) lib.setShowConsole();
 	lib.writeFileSync('input.tex', input);
 	if (resume !== null) {
-		transcript.push(...resume.log);
+		for (const line of resume.log) transcript.push(line);
 		missed.push(...resume.missing);
 		lib.restoreHostState(resume.host, { 'input.tex': input });
 	} else lib.setInput('input.tex\n\\end\n');

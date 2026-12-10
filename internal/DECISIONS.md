@@ -4473,6 +4473,54 @@ without this.
 
 ---
 
+## D47 — TeX Live 2026, from a fixed day, and a revision for each package
+
+**Date of record: 2026-12-10.** The engine's TeX comes from TeX Live as it was on 9 December 2026,
+where it came from Ubuntu 24.04's packages of TeX Live 2023 (E1 in `TODO.md`).
+
+**Where it comes from.** texlive.info keeps a copy of the repository for every day. The Dockerfile
+names the day and two checksums: the installer's, and the package database's, which holds the sha512
+of every package, so any copy of that day will do. Fifty packages are installed by name
+(`engine-build/texlive-packages.txt`) instead of a scheme of five thousand. The `net` flavour this
+replaces had never been built, and could not have been: it took whatever day it ran on, and its
+kpathsea settings were in a login profile that `docker run` does not read. There is one flavour now.
+The base is Ubuntu 26.04, with no TeX of its own, and Node 26; Node alone, with the old TeX, had made
+the same engine byte for byte.
+
+**What the format lost.** Debian lists every installed language in `language.dat`, so the format had
+the hyphenation patterns of three kinds of Greek, which only babel can select and babel is not
+bundled. Without them the dump has 5.3 million bytes that are not zero instead of 11.3, `main.js` goes
+from 10.4 to 6.3 MB, and what a reset copies between two diagrams from 26.5 to 17.6 MiB.
+
+**What draws differently.** The golden corpus has 51 fixtures, too few for three years of TeX, so
+5,665 examples were taken out of the manuals of pgf, pgfplots, circuitikz, chemfig, tikz-cd, forest,
+tikz-feynhand, siunitx and tikz-3dplot and from pgfplots' own tests, and drawn with both engines:
+
+- 4,031 drew without an error before, and all of them still do. 128 more do now, all of circuitikz,
+  chemfig and siunitx.
+- Of pgf, forest, tikz-feynhand and tikz-3dplot, every SVG is the same to the byte. Of 1,035 of
+  pgfplots, three have other empty groups in them, and of 31 of tikz-cd, one with a matrix on an arrow
+  is 0.15 pt taller. E1 expected every coordinate to move with pgf 3.1.12; none did.
+- circuitikz, chemfig and siunitx changed on purpose: some symbols turned or redrawn, `\ang{-0;1;}`
+  with its sign, powers of qualified units in brackets.
+
+**The key.** Moving `OUTPUT_REVISION` would have compiled every cached diagram of every user again, on
+a phone too, for the few of three packages. `PACKAGE_REVISIONS` (`src/cache/key.ts`) has their versions
+instead, and a block that names one of them, in its source, its preamble or its directives, has a
+field with it in its key, as a block the Unicode bridge draws in has one (D26). Every other block's key
+is the one 0.2.x stored under.
+
+For the record of the corpus to say so, `REVISION.json` holds what the cache stores of a diagram, its
+SVG and TeX's errors, and no longer the DVI and the whole transcript, which name LaTeX's date: all 51
+changed there and two drew differently. A changed fixture is accepted under a new version of a package
+it names, or a new `OUTPUT_REVISION`. `verify-golden.mjs` still compares the DVI and the transcript.
+
+**What it costs.** TeX's own time, the least of twelve runs of each of 37 fixtures in Node 22.23 on the
+desktop of D14, goes from 2,234 to 2,395 ms, 7% more: 2 or 3 ms on a small diagram, 1 to 8% on a large
+one. The new kernel does more at `\begin{document}`. Nothing here was measured on a phone.
+
+---
+
 ## Open, still needing a human
 
 1. ~~**An iOS device to test on.**~~ **Resolved 2026-08-31: the maintainer has an iPhone and an

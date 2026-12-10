@@ -38,8 +38,9 @@ export const SCHEMA_VERSION = 1;
 export const PIPELINE_REVISION = 2;
 
 /**
- * Moved when what the engine draws can change: the DVI TeX writes, the transcript the plugin reads
- * its errors from, or the SVG the converter makes of the DVI. See internal/DECISIONS.md D20.
+ * Moved when what the engine draws can change: the errors the plugin reads from TeX's transcript, or
+ * the SVG the converter makes of the DVI. See internal/DECISIONS.md D20. When only some packages'
+ * drawings change, PACKAGE_REVISIONS below moves instead.
  *
  * The key used to hold ENGINE_ID, the hash of the worker itself, so every change to the worker
  * recompiled every cached diagram once, also one that made TeX faster and drew every diagram the
@@ -56,6 +57,45 @@ export const PIPELINE_REVISION = 2;
  * draws the new way is the convention.
  */
 export const OUTPUT_REVISION = '5e861510239768c57ca2965eb2329bd2bafc1370df4821cd8d3b7088ce60efde';
+
+/**
+ * The packages whose drawings a release changed, and the version that draws them now. A block that
+ * names one has a field for it in its key, and no other block has (internal/DECISIONS.md D47).
+ *
+ * 0.3.0 moved every TeX package by three years, and of the 4,031 examples of their manuals that drew
+ * before it, the ones that draw differently are circuitikz's, chemfig's and siunitx's: a diagram of
+ * pgf, pgfplots, tikz-cd or forest comes out the same SVG. Moving OUTPUT_REVISION would have compiled
+ * every cached diagram again, on every phone, for the few that name one of these three.
+ *
+ * When a package's drawings change, put its new version here, or add it; when the engine's own
+ * change, or too much does to name, move OUTPUT_REVISION. test/output-revision.test.ts accepts either
+ * for a fixture whose drawing changed, and only the first for a fixture that names the package.
+ */
+export const PACKAGE_REVISIONS: Readonly<Record<string, string>> = {
+	chemfig: '1.84',
+	circuitikz: '1.8.7',
+	siunitx: '3.6.8',
+};
+
+/**
+ * The entries of PACKAGE_REVISIONS the block names anywhere TeX reads: its source, its preamble, the
+ * packages asked for by directive, and their options, since circuitikz's `siunitx` loads siunitx. A
+ * name in a comment counts too, which costs a compile and nothing else. Null when it names none, and then the key is the one 0.2.x derived.
+ */
+export function packageRevisions({ normalizedSource, baked }: KeyInputs): string | null {
+	const text = [
+		normalizedSource,
+		baked.preamble,
+		...Object.keys(baked.packages),
+		...Object.values(baked.packages),
+	].join('\n');
+	const named = Object.keys(PACKAGE_REVISIONS)
+		.sort()
+		.filter((name) => text.includes(name));
+	return named.length
+		? `packages ${named.map((n) => `${n} ${PACKAGE_REVISIONS[n] ?? ''}`).join(', ')}`
+		: null;
+}
 
 /**
  * A field of the key of a block whose TeX input has a character the Unicode bridge declares, and
@@ -105,6 +145,7 @@ function field(s: string): string {
 }
 
 export function deriveKey(i: KeyInputs): string {
+	const packages = packageRevisions(i);
 	const payload =
 		field(`s${SCHEMA_VERSION}`) +
 		field(`p${PIPELINE_REVISION}`) +
@@ -113,6 +154,7 @@ export function deriveKey(i: KeyInputs): string {
 		field(stableStringify(i.baked)) +
 		field(i.artifactRevision) +
 		field(stableStringify(i.pipeline)) +
+		(packages ? field(packages) : '') +
 		(usesUnicodeBridge(i) ? field(UNICODE_BRIDGE) : '');
 
 	// 128 bits. Birthday collision at ~2^64 distinct diagrams; a vault holds ~10^4.

@@ -6,13 +6,23 @@
 export interface OutputRecord {
 	/** OUTPUT_REVISION when the outputs were recorded. */
 	revision: string;
+	/** PACKAGE_REVISIONS when they were. */
+	packages: Record<string, string>;
 	/** ENGINE_ID of the worker the corpus was last checked against. */
 	engine: string;
-	/** Fixture name -> sha256 of its DVI's sha256, transcript and SVG. */
+	/** Fixture name -> sha256 of TeX's errors and its SVG. */
 	outputs: Record<string, string>;
 }
 
 export declare function outputRevision(root: string): string;
+
+export declare function packageRevisions(root: string): Record<string, string>;
+
+export declare function packagesNamed(
+	root: string,
+	fixture: string,
+	packages: Record<string, string>,
+): string[];
 
 export declare function goldenOutputs(root: string): Record<string, string>;
 

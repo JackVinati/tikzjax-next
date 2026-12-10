@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveKey, OUTPUT_REVISION, PIPELINE_REVISION, usesUnicodeBridge } from '../src/cache/key';
+import {
+	deriveKey,
+	OUTPUT_REVISION,
+	PACKAGE_REVISIONS,
+	packageRevisions,
+	PIPELINE_REVISION,
+	usesUnicodeBridge,
+} from '../src/cache/key';
 import { legacyKey, md5Hex } from '../src/cache/legacy-key';
 import { sha256Hex } from '../src/cache/sha256';
 import type { BakedOptions, BlockOptions, KeyInputs, Presentation } from '../src/types';
@@ -195,6 +202,9 @@ const withBaked = (patch: Partial<BakedOptions>): KeyInputs => ({
 	baked: { ...BAKED, ...patch },
 });
 
+/** The same inputs without circuitikz, whose drawings 0.3.0 changed, or siunitx, its option here. */
+const PLAIN = withBaked({ packages: { pgfplots: '' } });
+
 describe('deriveKey', () => {
 	it('is 32 lowercase hex characters and deterministic', () => {
 		expect(deriveKey(INPUTS)).toMatch(/^[0-9a-f]{32}$/);
@@ -210,15 +220,17 @@ describe('deriveKey', () => {
 	 * truncated to 32 hex characters, and was computed independently of the implementation.
 	 */
 	it('is pinned', () => {
-		// Moved three times, all deliberate:
+		// Moved four times, all deliberate:
 		//   1. `pipeline` (raw/fast/svgo) joined KeyInputs, after review showed a block toggled to
 		//      fast mode collided with its own full-quality artifact;
 		//   2. `twoPass` joined BakedOptions, because a second pass changes the stored bytes;
 		//   3. PIPELINE_REVISION joined the payload, right after the schema field, at 2: the colour
-		//      pass and the sanitizer changed what a stored template holds.
+		//      pass and the sanitizer changed what a stored template holds;
+		//   4. a field for the packages whose drawings changed joined the keys of the blocks that name
+		//      one, as these inputs do with circuitikz and siunitx.
 		// This line changing is the intended signal. Every previously cached key becomes a miss,
 		// which is correct, and misses are swept on idle rather than wiped at startup.
-		expect(deriveKey(INPUTS)).toBe('4a995edd1208c2d8d3f9c9b76ce752a2');
+		expect(deriveKey(INPUTS)).toBe('9f6f875592f35a1b237b67ade3c3bda7');
 	});
 
 	/**
@@ -236,32 +248,65 @@ describe('deriveKey', () => {
 	 * What 0.2.0 derived for these inputs from its engine's id, computed the same independent way as
 	 * the pin above. OUTPUT_REVISION took ENGINE_ID's place in the payload with ENGINE_ID's value, so
 	 * every diagram 0.2.0 cached is found under the key it was stored with, and updating recompiles
-	 * nothing (internal/DECISIONS.md D20), but for a block the Unicode bridge draws in, below.
+	 * nothing (internal/DECISIONS.md D20), but for a block the Unicode bridge draws in and one that
+	 * names a package whose drawings changed, both below.
 	 *
 	 * Meant to fail when OUTPUT_REVISION moves: recompiling is then the point, and this goes.
 	 */
 	it('derives the key 0.2.0 stored under, so updating from it recompiles nothing', () => {
 		expect(OUTPUT_REVISION).toBe('5e861510239768c57ca2965eb2329bd2bafc1370df4821cd8d3b7088ce60efde');
-		expect(deriveKey({ ...INPUTS, outputRevision: OUTPUT_REVISION })).toBe(
-			'4eccbdf2d155bc36a84ea147b9a09a6d',
+		expect(deriveKey({ ...PLAIN, outputRevision: OUTPUT_REVISION })).toBe(
+			'820074da644f5feb651ac3d94e2e5b5e',
 		);
 		// Accented Latin, the TS1 shim's symbols and curly quotes are the engine's own: 0.2.0 drew them.
 		const native = '\\begin{tikzpicture}\\node {café 45° × £5 Dvořák};\\end{tikzpicture}';
-		expect(deriveKey({ ...INPUTS, outputRevision: OUTPUT_REVISION, normalizedSource: native })).toBe(
-			'bc3751b9ad277053ad19baf4dc361649',
+		expect(deriveKey({ ...PLAIN, outputRevision: OUTPUT_REVISION, normalizedSource: native })).toBe(
+			'c9844e096246baf1c38bbbb483790769',
 		);
 	});
 
 	/**
-	 * 0.2.0 left 开 and 始 out with an error and cached that drawing under 2cb04e5a…, computed the same
+	 * 0.2.x cached these inputs, which load circuitikz with its siunitx option, under 4eccbdf2…, drawn
+	 * by circuitikz 1.6.6. 0.3.0 has 1.8.7, so the key moves with a field only such a block has
+	 * (internal/DECISIONS.md D47), computed the same independent way.
+	 */
+	it('moves the key of a block that names a package whose drawings changed, and no other', () => {
+		const key = deriveKey({ ...INPUTS, outputRevision: OUTPUT_REVISION });
+		expect(key).not.toBe('4eccbdf2d155bc36a84ea147b9a09a6d');
+		expect(key).toBe('e63a3d04f1dc202d955be46302ca3dec');
+		const bridged = '\\begin{tikzpicture}\\node {开始};\\end{tikzpicture}';
+		expect(deriveKey({ ...INPUTS, outputRevision: OUTPUT_REVISION, normalizedSource: bridged })).toBe(
+			'd53a1227d8585535c59ea031957854cf',
+		);
+	});
+
+	it('finds a package wherever a block can ask for it', () => {
+		const named = (patch: Partial<KeyInputs>, baked: Partial<BakedOptions> = {}) =>
+			packageRevisions({ ...PLAIN, ...patch, baked: { ...PLAIN.baked, ...baked } });
+		const chemfig = `packages chemfig ${PACKAGE_REVISIONS.chemfig}`;
+
+		expect(named({})).toBeNull();
+		expect(named({ normalizedSource: '\\usepackage{chemfig}' })).toBe(chemfig);
+		expect(named({}, { preamble: '\\usepackage[x]{chemfig}' })).toBe(chemfig);
+		expect(named({}, { packages: { chemfig: '' } })).toBe(chemfig);
+		// The same field whatever order they are named in, so that the key does not depend on it.
+		expect(named({ normalizedSource: 'siunitx circuitikz' })).toBe(
+			named({ normalizedSource: 'circuitikz' }, { packages: { siunitx: '' } }),
+		);
+		// A preamble file's name is not something TeX reads.
+		expect(named({}, { depHashes: ['chemfig/a.tex:aaaa'] })).toBeNull();
+	});
+
+	/**
+	 * 0.2.0 left 开 and 始 out with an error and cached that drawing under 48adabec…, computed the same
 	 * independent way; 0.2.1 draws them, so the block's key moves, with a field only such a block has
 	 * (internal/DECISIONS.md D26), and the diagram compiles once more. Every other key is 0.2.0's.
 	 */
 	it('moves the key of a block the Unicode bridge draws in, and no other', () => {
 		const bridged = '\\begin{tikzpicture}\\node {开始};\\end{tikzpicture}';
-		const key = deriveKey({ ...INPUTS, outputRevision: OUTPUT_REVISION, normalizedSource: bridged });
-		expect(key).not.toBe('2cb04e5a5e8ba78837abb19452b58965');
-		expect(key).toBe('bdc4c129f070392add7d7657def25090');
+		const key = deriveKey({ ...PLAIN, outputRevision: OUTPUT_REVISION, normalizedSource: bridged });
+		expect(key).not.toBe('48adabec186908eb0322e1d7e2d10fdd');
+		expect(key).toBe('d775bdbf7aba7bb180fce6a3d3a94938');
 	});
 
 	it('finds a bridged character wherever TeX reads one, and only there', () => {

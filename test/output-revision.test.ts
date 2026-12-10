@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { OUTPUT_REVISION } from '../src/cache/key';
-import { bumpAdvice, compare, goldenOutputs, readRecord } from '../scripts/output-revision.mjs';
+import { OUTPUT_REVISION, PACKAGE_REVISIONS } from '../src/cache/key';
+import {
+	bumpAdvice,
+	compare,
+	goldenOutputs,
+	packageRevisions,
+	packagesNamed,
+	readRecord,
+} from '../scripts/output-revision.mjs';
 
 /**
  * A tripwire for OUTPUT_REVISION (src/cache/key.ts), as test/pipeline-revision.test.ts is one for
@@ -13,6 +20,9 @@ import { bumpAdvice, compare, goldenOutputs, readRecord } from '../scripts/outpu
  * REVISION.json records that output under the revision it belongs to. A recorded fixture whose
  * output is not what was recorded fails here until OUTPUT_REVISION moves and the record is written
  * again (`node scripts/output-revision.mjs --record`, which refuses to write it before the bump).
+ *
+ * A fixture that names a package of PACKAGE_REVISIONS may change under a new version of that package
+ * instead, which is in its key and in no other's (internal/DECISIONS.md D47).
  *
  * A fixture new to the corpus is recorded without a bump: nothing was cached from its output
  * before. The corpus does not reach every input, so a change the CHANGELOG announces as changing
@@ -33,6 +43,15 @@ describe('OUTPUT_REVISION', () => {
 			'OUTPUT_REVISION moved: record the golden outputs under it with ' +
 				'node scripts/output-revision.mjs --record',
 		).toBe(OUTPUT_REVISION);
+		expect(record?.packages, 'PACKAGE_REVISIONS moved: record them the same way').toEqual(
+			PACKAGE_REVISIONS,
+		);
+	});
+
+	it('reads PACKAGE_REVISIONS from the source as it is, and who names one', () => {
+		expect(packageRevisions(ROOT)).toEqual(PACKAGE_REVISIONS);
+		expect(packagesNamed(ROOT, 'circuitikz', PACKAGE_REVISIONS)).toContain('circuitikz');
+		expect(packagesNamed(ROOT, 'basic', PACKAGE_REVISIONS)).toEqual([]);
 	});
 
 	it('was moved for every fixture whose output changed since it was recorded', () => {
@@ -56,6 +75,7 @@ describe('OUTPUT_REVISION', () => {
 		const [first = '', second = ''] = Object.keys(outputs);
 		const altered = {
 			revision: OUTPUT_REVISION,
+			packages: PACKAGE_REVISIONS,
 			engine: '',
 			outputs: { ...outputs, [first]: '0'.repeat(64), gone: '1'.repeat(64) },
 		};

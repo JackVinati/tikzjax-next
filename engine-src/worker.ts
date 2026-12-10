@@ -412,7 +412,7 @@ const saveRun = (
 	const missing = [...plan.missing];
 	// Compared with the dump here, while TeX waits. Copying what is compared, to compare it once the
 	// diagram's reply was posted, took the first diagram after a start 10 ms less in Chromium and
-	// nothing in WebKit, for a copy of 26.5 MiB at every save (internal/DECISIONS.md D32).
+	// nothing in WebKit, for a copy of 17.6 MiB at every save (internal/DECISIONS.md D32).
 	const stretches = diffAgainstDump(
 		spans.map(([a, b]) => ({ offset: a, bytes: memory.subarray(a, b) })),
 		dump,

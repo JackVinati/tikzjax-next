@@ -24,11 +24,11 @@ mkdir -p "$OUT" "$WORK"
 cd "$WORK"
 
 # ---------------------------------------------------------------------------------------------
-log "TeX distribution (flavour: ${TEXLIVE_FLAVOUR:-unknown})"
+log "TeX Live of ${TEXLIVE_SNAPSHOT:?the image does not say which day its TeX Live is from}"
 
 command -v kpsewhich >/dev/null || die "kpsewhich not on PATH"
-command -v tangle    >/dev/null || die "tangle not on PATH (need texlive-binaries / scheme-full)"
-command -v tie       >/dev/null || die "tie not on PATH"
+command -v tangle    >/dev/null || die "tangle not on PATH (package web in texlive-packages.txt)"
+command -v tie       >/dev/null || die "tie not on PATH (package tie in texlive-packages.txt)"
 
 tex --version | head -1
 kpsewhich --var-value TEXMFDIST
@@ -832,8 +832,8 @@ cp tikzjax/initex-files.json "$OUT/" 2>/dev/null || true   # `[ -f ] && cp` woul
 # 156 MiB artifact. When a rebuild produced a different dump with every visible input identical,
 # there was no way to tell whether the kernel had moved or the build had become nondeterministic.
 # Now there is: this hash covers their contents, so a dump that differs while this matches is a
-# nondeterministic build, and a dump that differs because this differs is Ubuntu shipping a LaTeX
-# update. Two very different problems that looked the same.
+# nondeterministic build, and a dump that differs because this differs is another LaTeX. Two very
+# different problems that looked the same.
 FORMAT_INPUTS=$(node -e '
 const fs = require("fs"), crypto = require("crypto");
 const used = JSON.parse(fs.readFileSync("web2js/initex-files.json", "utf8"));
@@ -853,7 +853,7 @@ FORMAT_FILES=$(node -p "Object.keys(require('./web2js/initex-files.json')).lengt
 # clock comparison. When it was built is what `git log` is for; what it was built FROM is here.
 cat > "$OUT/BUILD-MANIFEST.txt" <<MANIFEST
 tikzjax engine build
-texlive flavour  ${TEXLIVE_FLAVOUR:-unknown}
+texlive          ${TEXLIVE_SNAPSHOT}
 format inputs    ${FORMAT_INPUTS} (sha256 over the ${FORMAT_FILES} files latex.ltx pulled in)
 tex changes      ${OUR_CHANGES[*]} (engine-build/changes, after web2js's)
 tex banner       $(tex --version | head -1)

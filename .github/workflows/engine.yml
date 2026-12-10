@@ -98,18 +98,15 @@ jobs:
         # Docker (internal/DECISIONS.md D12), which is only honest if it can be checked.
         #
         # The build is meant to be deterministic across machines: the TeX clock is pinned, gzip runs
-        # with -n, and the Dockerfile regenerates language.dat with Perl's hash seed fixed. That last
-        # one was missing for a month, and every image wrote language.dat in a random order; latex.ltx
-        # reads it, so every runner produced a different core.dump. It was diagnosed at the time as
-        # "Ubuntu's TeX Live moved" — but Ubuntu 24.04's texlive never changed; this file did.
+        # with -n, and TeX Live is the one of a fixed day, checked by checksum (D47).
         #
-        # The `format inputs` hash in BUILD-MANIFEST covers the files the format is built from, 145
-        # of them, language.dat included, and separates the two ways this step can fail:
+        # The `format inputs` hash in BUILD-MANIFEST covers the files the format is built from,
+        # language.dat included, and separates the two ways this step can fail:
         #
-        #   inputs differ  -> something the format reads changed: a texlive update, or a new source of
-        #                     disorder like language.dat was. A warning, with the evidence printed —
-        #                     but no longer a routine one: until the next texlive update it should not
-        #                     fire at all, and if it does, find out which input moved before rebuilding.
+        #   inputs differ  -> something the format reads changed: a new TEXLIVE_SNAPSHOT whose engine
+        #                     was not committed, or a file the installation writes in no fixed order, as
+        #                     Debian's language.dat once was (D12). A warning, with the evidence
+        #                     printed: find out which input moved before rebuilding.
         #   inputs match,
         #   engine differs -> same inputs, different bytes: the build is not deterministic. Fails.
         run: |
@@ -131,8 +128,7 @@ jobs:
 
           if [ -n "$committed" ] && [ -n "$rebuilt" ] && [ "$committed" != "$rebuilt" ]; then
             echo "::warning::The files the TeX format is built from differ from the committed engine's."
-            echo "Do not assume texlive moved: last time it was a config file written in random order."
-            echo "Compare tex-versions.txt above, and the language.dat hash in the image build log,"
+            echo "TeX Live is pinned to a day, so compare tex-versions.txt above with the committed one"
             echo "before rebuilding with: npm run engine:image && npm run engine:build && npm run scan:native"
             exit 0
           fi
