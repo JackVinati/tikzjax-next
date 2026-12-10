@@ -372,7 +372,6 @@ describe('the plugin in the diagnostics view', () => {
 			'This device runs main.js from version 0.2.1, while its manifest.json says 0.2.2.',
 		);
 		expect(warning?.textContent).toContain('Choose a single plugin to reinstall');
-		expect(warning?.textContent).toContain('turn off "Installed community plugins"');
 		expect(warning?.querySelector('a')?.getAttribute('href')).toBe(README_OUT_OF_STEP);
 	});
 

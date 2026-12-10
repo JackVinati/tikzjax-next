@@ -145,7 +145,10 @@ export interface PingRequest {
 export interface EngineAssets {
 	/** tex.wasm, gzipped. */
 	wasm: string;
-	/** The core dump's non-zero runs back to back, gzipped (scripts/engine-assets.mjs `packCoreDump`). */
+	/**
+	 * The core dump's non-zero runs (scripts/engine-assets.mjs `packCoreDump`), laid out as ./unshuffle
+	 * says, gzipped.
+	 */
 	dump: string;
 	/** TeX input file name -> its contents, gzipped. */
 	files: Record<string, string>;
@@ -176,7 +179,7 @@ export type WorkerRequest = RenderRequest | PingRequest | BootRequest | FlushReq
 export interface BootTimings {
 	/** base64 to bytes: tex.wasm's and the dump's. The TeX files are decoded when TeX first opens one. */
 	decodeMs: number;
-	/** The dump's runs inflated and checked. */
+	/** The dump's runs inflated, put in order and checked. */
 	inflateMs: number;
 	/** What compiling tex.wasm took after the dump was ready: it runs while the dump inflates. */
 	compileMs: number;

@@ -27,8 +27,11 @@ Windows line endings. No other diagram is.
 - A preamble file saved with Windows line endings is read as any other. expl3 code in one could fail
   with "Argument of \… has an extra }", or add spaces. Diagrams that use such a file are compiled
   once more.
-- `main.js` is 6.3 MB, where it was 10.4 MB. What went is mostly hyphenation patterns for Greek, which
-  nothing in the plugin could use.
+- `main.js` is 4.8 MB, where it was 10.4 MB, so Obsidian Sync Standard copies it: that plan does not
+  copy a file over 5 MB, and left other devices with the new version's number and the old version's
+  code. What went is hyphenation patterns for Greek, which nothing in the plugin could use, and the
+  rest of TeX's memory is packed in an order that compresses to 60%. The engine starts in 60 ms in
+  Chromium on a desktop, where it took 81.
 - TeX takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one.
 
 ## 0.2.7 — 2026-12-10

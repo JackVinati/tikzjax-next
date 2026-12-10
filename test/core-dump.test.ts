@@ -7,12 +7,13 @@ import {
 	type CoreDump,
 } from '../engine-src/core-dump';
 import { inflateExactly } from '../engine-src/inflate';
+import { shuffledLength, unshuffle } from '../engine-src/unshuffle';
 import { encodeCoreDump, packCoreDump, readCoreDump } from '../scripts/engine-assets.mjs';
 
 /*
  * Every TeX run starts from the core dump: the whole 2500-page WebAssembly.Memory as it stood once
  * the format was loaded. The worker used to copy all 156.25 MiB of it into each run's fresh Memory,
- * 27 ms a render on the desktop, and to inflate all of it at every boot. 134 MiB of it is zero, and
+ * 27 ms a render on the desktop, and to inflate all of it at every boot. 143 MiB of it is zero, and
  * a fresh Memory is zero already (the WebAssembly spec fills new pages with zeros), so the build
  * ships only the stretches that are not zero and the worker writes only those. These hold the
  * memory a job starts from to the dump, byte for byte, through the build's packing and the
@@ -72,7 +73,11 @@ describe('the memory a job starts from', () => {
 
 		// The gzip the build puts into the worker, inflated and unpacked as the worker boots.
 		const encoded = encodeCoreDump(ROOT);
-		const bytes = inflateExactly(encoded.gz, packedLength(encoded.runs));
+		const bytes = unshuffle(
+			inflateExactly(encoded.gz, shuffledLength(encoded.plan)),
+			encoded.plan,
+			packedLength(encoded.runs),
+		);
 		const memory = new Uint8Array(
 			startingMemory(unpackCoreDump(encoded.size, encoded.runs, bytes), 2500).buffer,
 		);
@@ -180,12 +185,19 @@ describe('the runs the build cuts the dump into', () => {
 	});
 
 	it('leave out most of the committed dump', () => {
-		// 22.3 MiB of 156.25 on the 0.2.0 engine, and 21.5 on 0.1.5's: what the worker inflates at
-		// boot and writes into each run's memory. Held to the point rather than to one engine's sizes,
+		// 13.2 MiB of 156.25 on the 0.3.0 engine, 22.3 on 0.2.0's: what the worker writes into each
+		// run's memory. Held to the point rather than to one engine's sizes,
 		// which a rebuild moves, as the larger hash table of 0.2.0 did.
 		const { size, runs } = encodeCoreDump(ROOT);
 		expect(packedLength(runs)).toBeLessThan(size / 4);
 		expect(runs.length / 2).toBeLessThan(1000);
+	});
+
+	it('gzip to little more than half once laid out for it', () => {
+		// 1.59 MB of the 2.77 they take as they lie. It is what keeps main.js under the 5 MB a file that
+		// Obsidian Sync Standard copies (internal/DECISIONS.md D50), and a dump whose lists were no
+		// longer found would still start, so nothing else would say so.
+		expect(encodeCoreDump(ROOT).gz.length).toBeLessThan(1_800_000);
 	});
 });
 

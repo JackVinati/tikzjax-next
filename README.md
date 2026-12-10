@@ -435,7 +435,6 @@ node, style and colour names in them, and Chinese and Japanese wrapped in a `tex
 | `\textyen`, `\textperthousand`, `\textcircled` and the rest of TS1 | They come from the TS1 text companion font, which the SVG converter cannot draw, and the diagram fails. Typed as `¥` `¢` `‰` `½` `№`, those characters are drawn in sans-serif like the scripts above. `°` `×` `±` `µ` `·` `÷` `¬` `§` `¶` `†` `‡` `•` `™` `℃` `←` `↑` `→` `↓` `Ω` and `²` `³` `¹`, their `\text…` commands, siunitx's units (`\degree`, `\micro`, `\ohm` and the rest), `\S`, `\dag` and list bullets do render: they are drawn from the math fonts instead, so `µ` comes out as the italic math `μ`. So do `£` `€` `©` `®` `ª` `º`, their `\text…` commands, `\pounds`, `\copyright` and `\$`, built from the Computer Modern text fonts, mostly as older LaTeX releases built them: `€` is a C with a small `=` across it, LaTeX's own stand-in for a font without a euro, and in bold type `£` and `®` stay medium weight. |
 | Text drawn in sans-serif | It sits in the space TeX set aside, one em for each character, so a word in Cyrillic or Greek takes more room than it needs, and a long one can stick out of a narrow `text width` node. In a `text width` node or a `\parbox`, a line breaks where a space is typed, and Chinese and Japanese also between two characters, though not before closing punctuation or a small kana, nor after an opening bracket. It keeps the size and colour TeX gave it, but not bold or italic, and in a sub- or superscript it is full size. In maths, a typed `α` `∈` `∞` is drawn the same way, upright; TeX's own `$\alpha$` `$\in$` `$\infty$` give Computer Modern's. Characters set side by side, or with only spaces between them, are drawn as one piece of text, so a phrase in Arabic or Hebrew reads in the right order, unless a number or a Latin word in it splits it. An accent typed as a separate combining character after its letter is drawn beside it, so type the accented letter itself. With Source handling at Corrected, the default, the plugin removes invisible characters from every block, the zero-width joiner and non-joiner among them: an emoji built with joiners comes out as its parts, and a Persian, Urdu or Indic word spelled with a non-joiner is joined where it should not be. Text outside the picture, such as `\chemname`'s name under a molecule, is not drawn. |
 | Sans-serif text in a copied or saved SVG | The SVG names the font `sans-serif` and does not embed it, so another program draws that text in its own. |
-| Obsidian Sync Standard does not sync `main.js` | It is 10.4 MB (9.9 MiB), and that plan caps a file at 5 MB; `styles.css`, 2.1 MB with every TeX font in it, is under the cap. The plugin still installs from the community browser or a release on every device; only syncing the plugin folder itself is affected. The size is the TeX engine (the 22 MiB of its 156 MiB core dump that holds anything, gzipped and base64'd), and shrinking it means a smaller engine, not tighter code. TeX Live 2026 in 0.3.0 should bring it to about 6.5 MB, still over the limit. |
 | Obsidian Publish | Publish runs no community plugins. Save the diagram as an SVG attachment, or finalize the note, and the result publishes as ordinary content. |
 
 ## Platforms
@@ -648,15 +647,15 @@ JIT. "no WebAssembly" means the engine cannot run at all. When two engine starts
 the JIT off on an iPhone or iPad, a notice says so once.
 
 <a id="out-of-step"></a>**After an update, another device shows the new version but nothing changed.**
-Obsidian Sync Standard does not copy a file over 5 MB, and `main.js` is about 10 MB. When Sync
-carries your installed plugins, the other device gets the new `manifest.json`, which names the new
-version, and keeps the old `main.js`; Obsidian and BRAT then see the new version number and offer
-no update. With Sync Standard, turn off "Installed community plugins" in Sync's settings and update
-the plugin on each device. To repair a device already in this state, reinstall the plugin there:
-with BRAT, its "Choose a single plugin to reinstall"; from the community store, uninstall it and
-install it again, which also resets its settings on that device. Since 0.2.1 a device in this state
-says so once, and the diagnostics view shows both versions, but only when its `main.js` is 0.2.1
-or later: 0.2.0's cannot tell.
+Up to 0.2.7 this is Obsidian Sync Standard, which does not copy a file over 5 MB: `main.js` was 10 to
+12 MB. The other device got the new `manifest.json`, which names the new version, and kept the old
+`main.js`; Obsidian and BRAT then saw the new version number and offered no update. From 0.3.0 both
+files are under 5 MB and Sync copies them together, so updating one device to it should bring the
+others along. If one of them still says the two do not match, reinstall the plugin there: with BRAT,
+its "Choose a single plugin to reinstall"; from the community store, uninstall it and install it
+again, which also resets its settings on that device. Since 0.2.1 a device in this state says so
+once, and the diagnostics view shows both versions, but only when its `main.js` is 0.2.1 or later:
+0.2.0's cannot tell.
 
 **Where can I ask something, or suggest a feature?** In
 [Discussions](https://github.com/JackVinati/tikzjax-next/discussions):

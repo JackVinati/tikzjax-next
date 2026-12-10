@@ -62,6 +62,7 @@ import {
 	type SavedRun,
 } from './snapshot';
 import {
+	CORE_DUMP_PLAN,
 	CORE_DUMP_RUNS,
 	CORE_DUMP_SIZE,
 	CORE_LAYOUT,
@@ -88,13 +89,14 @@ import type {
 } from './protocol';
 import { culprits, readAgain } from './probes';
 import { oneRoot } from './roots';
+import { shuffledLength, unshuffle } from './unshuffle';
 import { restoreUnicode } from './unicode';
 
 // --- base64 -------------------------------------------------------------------------------------
 
 /**
  * Uint8Array.fromBase64, where the platform has it: Safari 18.2, Chrome 140. It decodes several times
- * faster than anything written in JavaScript, which matters for a 7.9 MB dump on a phone.
+ * faster than anything written in JavaScript, which matters for a 2.1 MB dump on a phone.
  */
 const nativeFromBase64 = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
 
@@ -150,7 +152,7 @@ const fromBase64 = (b64: string): Uint8Array => {
 let texModule: WebAssembly.Module | null = null;
 
 /**
- * The dump's non-zero runs, 22.3 MiB of its 156.25, which the build packed back to back
+ * The dump's non-zero runs, 13.2 MiB of its 156.25, which the build packed back to back
  * (scripts/engine-assets.mjs `packCoreDump`): they are all a new Memory needs written into it
  * (./core-dump), and what the reset writes back from (./reset). Null until the worker has started.
  */
@@ -166,6 +168,7 @@ let coreDump: CoreDump | null = null;
  *    attempt that failed (./inflate gunzipExactly), into exactly the size the build recorded, which
  *    is checked: the dump has to fill the Memory exactly, or live TeX state would start at zero, a
  *    corruption that would surface much later as garbage output, so it fails here instead;
+ *  - the dump's bytes, which the build laid out for gzip, are put back in order (./unshuffle);
  *  - the bundled TeX files stay base64 text until TeX first asks for one, when that one is decoded
  *    and inflated, and library.ts keeps it inflated for the rest of the worker's life;
  *  - a loop of known cost, compiled beside tex.wasm and off this thread too, is timed once both are
@@ -187,14 +190,15 @@ async function boot(assets: EngineAssets): Promise<BootTimings> {
 	const dumpGz = fromBase64(assets.dump);
 	const decoded = performance.now();
 
-	const inflated = await gunzipExactly(dumpGz, packedLength(CORE_DUMP_RUNS));
+	const inflated = await gunzipExactly(dumpGz, shuffledLength(CORE_DUMP_PLAN));
 	// The platform's own inflate, a byte, is what the JIT probe is weighed against (./jit): native
 	// code, which a slow processor slows as much as the probe's loop and a missing JIT does not. Not
 	// pako's, which is JavaScript.
 	const inflateNsPerByte = inflated.native
 		? ((performance.now() - decoded) * 1e6) / inflated.bytes.length
 		: undefined;
-	const dump = unpackCoreDump(CORE_DUMP_SIZE, CORE_DUMP_RUNS, inflated.bytes);
+	const bytes = unshuffle(inflated.bytes, CORE_DUMP_PLAN, packedLength(CORE_DUMP_RUNS));
+	const dump = unpackCoreDump(CORE_DUMP_SIZE, CORE_DUMP_RUNS, bytes);
 	checkCoreDump(dump, library.pages);
 	const ready = performance.now();
 

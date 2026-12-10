@@ -9,9 +9,9 @@
  * desktop (V8), and every page of it written, so it all counts against the worker's footprint until
  * the collector frees it.
  *
- * 134 MiB of the dump is zero — TeX's arrays are sized for the largest document it will take, and
+ * 143 MiB of the dump is zero — TeX's arrays are sized for the largest document it will take, and
  * a diagram fills a corner of them — and a fresh Memory is zero already: the WebAssembly spec fills
- * new pages with zeros. So only the stretches that are not zero are written: 22.3 MiB, 4 to 5 ms,
+ * new pages with zeros. So only the stretches that are not zero are written: 13.2 MiB, 2 to 3 ms,
  * and the pages TeX never touches are never touched at all. The build cuts the dump into those
  * stretches and ships nothing else (scripts/engine-assets.mjs `packCoreDump`).
  *

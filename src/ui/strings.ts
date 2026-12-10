@@ -112,7 +112,7 @@ const handedOver = (counts: HandOverCounts | undefined): string =>
 const README = 'https://github.com/JackVinati/tikzjax-next';
 /** "Diagrams are very slow on my iPhone or iPad": Lockdown Mode. */
 export const README_LOCKDOWN = `${README}#lockdown-mode`;
-/** "After an update, another device shows the new version but nothing changed": Sync Standard. */
+/** "After an update, another device shows the new version but nothing changed". */
 export const README_OUT_OF_STEP = `${README}#out-of-step`;
 
 /**
@@ -159,11 +159,10 @@ const outOfStep = (built: string, manifest: string): string =>
 			`Reinstall the plugin on this device: with BRAT, its "Choose a single plugin to reinstall"; ` +
 			`from the community store, uninstall it and install it again.`
 		: `This device runs main.js from version ${built}, while its manifest.json says ${manifest}. ` +
-			`Obsidian Sync Standard can leave the plugin like this: it copies a new manifest.json and ` +
-			`not main.js, which is over its 5 MB limit. Reinstall the plugin on this device: with BRAT, ` +
-			`its "Choose a single plugin to reinstall"; from the community store, uninstall it and ` +
-			`install it again. With Sync Standard, turn off "Installed community plugins" in Sync's ` +
-			`settings.`;
+			`An update brought the new manifest.json here and not the new main.js, as a sync service does ` +
+			`when it skips a file or has not got to it yet. Reinstall the plugin on this device: with ` +
+			`BRAT, its "Choose a single plugin to reinstall"; from the community store, uninstall it and ` +
+			`install it again.`;
 
 export const STRINGS = {
 	rendering: 'Rendering diagram',

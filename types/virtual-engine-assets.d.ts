@@ -1,7 +1,7 @@
 /**
  * Supplied by the `virtual:engine-assets` esbuild plugin in scripts/esbuild.config.mjs, which
  * reads engine-build/out/ at build time. Nothing here exists in the source tree: the payload is
- * ~8 MB and is reproducible with `npm run engine:image && npm run engine:build`. Since 0.2.1 the
+ * ~4 MB and is reproducible with `npm run engine:image && npm run engine:build`. Since 0.2.1 the
  * worker carries only the dump's layout and sizes; the payload itself is `virtual:engine`'s
  * ENGINE_ASSETS, which the host posts to the worker (internal/DECISIONS.md D30).
  *
@@ -20,6 +20,8 @@ declare module 'virtual:engine-assets' {
 	export const CORE_DUMP_SIZE: number;
 	/** core.dump's non-zero runs, in order: an offset and a length for each, flat. */
 	export const CORE_DUMP_RUNS: readonly number[];
+	/** How the build laid those runs' bytes out for gzip (engine-src/unshuffle.ts). */
+	export const CORE_DUMP_PLAN: readonly number[];
 	/**
 	 * Where TeX's globals lie in the memory (engine-build/out/memory-layout.json), for the reset of
 	 * only what a run wrote (engine-src/reset.ts).

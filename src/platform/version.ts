@@ -3,7 +3,7 @@
  * D34).
  *
  * They are the same file's two halves, and differ only where something replaced one and not the
- * other. Obsidian Sync Standard does that: it caps a file at 5 MB, main.js is about 12 MB, and with
+ * other. Obsidian Sync Standard does that: it caps a file at 5 MB, main.js was 10 to 12 MB until 0.3.0, and with
  * "Installed community plugins" on it copies the new manifest.json to another device and leaves the
  * old main.js there. Obsidian and BRAT read the version from manifest.json, so that device says it
  * has the new release, offers no update, and runs the old code, with nothing to tell anyone so.

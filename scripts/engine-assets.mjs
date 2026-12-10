@@ -10,9 +10,11 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
+import { runInThisContext } from 'node:vm';
 import esbuild from 'esbuild';
 import { gzip } from 'pako';
 import { dvi2htmlPatch } from './dvi2html-patch.mjs';
+import { shuffleDump } from './shuffle-dump.mjs';
 
 export const engineOutDir = (root) => join(root, 'engine-build', 'out');
 
@@ -39,8 +41,8 @@ function inflated(archive) {
  * A run of zeros at least this long ends one of the dump's runs; a shorter one stays inside it.
  *
  * Splitting at every zero byte would cut the dump into thousands of runs to save a few zeros. With
- * 4 KiB the committed dump is 28 runs and 22.3 MiB, against 10.8 MiB of bytes that are literally
- * not zero: TeX's arrays are full of short zero stretches.
+ * 4 KiB the committed dump is 19 runs and 13.2 MiB, against 5.1 MiB of bytes that are literally not
+ * zero: TeX's arrays are full of short zero stretches.
  */
 const DUMP_GAP = 4096;
 
@@ -104,8 +106,21 @@ export function packCoreDump(dump, gap = DUMP_GAP, align = 8) {
 /** One encoding per dump, however many times a process builds the worker: a test does it a dozen. */
 const encodings = new Map();
 
+/** engine-src/unshuffle.ts, the worker's own code, for the build to undo its work with. */
+function workersUnshuffle(root) {
+	const source = readFileSync(join(root, 'engine-src', 'unshuffle.ts'), 'utf8');
+	const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2022' });
+	const module = { exports: {} };
+	runInThisContext(`(function (module, exports) {${code}\n})`)(module, module.exports);
+	return module.exports.unshuffle;
+}
+
 /**
- * The committed core dump, packed (packCoreDump) and gzipped, as the worker string carries it.
+ * The committed core dump, packed (packCoreDump), laid out for gzip (shuffleDump) and gzipped, as the
+ * payload carries it, with the plan the worker puts it back in order by.
+ *
+ * Put back in order here first, by the worker's own code, and compared with what went in: a build
+ * whose worker would not start from the dump byte for byte does not finish.
  *
  * Gzipped by pako, not by node:zlib. What deflate emits is not fixed by any standard, only what it
  * inflates to, and node:zlib is whichever zlib the running Node bundles, so another Node release
@@ -118,7 +133,10 @@ export function encodeCoreDump(root) {
 	let encoding = encodings.get(key);
 	if (encoding === undefined) {
 		const { size, runs, bytes } = packCoreDump(inflated(archive));
-		encoding = { size, runs, gz: gzip(bytes, { level: 9 }) };
+		const shuffled = shuffleDump({ runs, bytes }, readMemoryLayout(root).variables);
+		const back = workersUnshuffle(root)(shuffled.bytes, shuffled.plan, bytes.length);
+		if (Buffer.compare(back, bytes) !== 0) throw new Error('the core dump does not come back as it was');
+		encoding = { size, runs, plan: shuffled.plan, gz: gzip(shuffled.bytes, { level: 9 }) };
 		encodings.set(key, encoding);
 	}
 	return encoding;
@@ -282,6 +300,7 @@ export function buildEngineAssets(root) {
 		`export const TEX_WASM_SIZE = ${gunzipSync(wasmGz).length};\n` +
 		`export const CORE_DUMP_SIZE = ${dump.size};\n` +
 		`export const CORE_DUMP_RUNS = ${JSON.stringify(dump.runs)};\n` +
+		`export const CORE_DUMP_PLAN = ${JSON.stringify(dump.plan)};\n` +
 		`export const CORE_LAYOUT = ${JSON.stringify(workerLayout(readMemoryLayout(root)))};\n` +
 		`export const ENGINE_ID = ${JSON.stringify(ENGINE_ID_PLACEHOLDER)};\n` +
 		`export const INVENTORY = ${JSON.stringify(inventory)};\n`;

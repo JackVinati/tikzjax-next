@@ -70,6 +70,7 @@ const stubAssets = (dump = STUB_DUMP): Plugin => ({
 				`export const CORE_LAYOUT = { pages: 1, globalsEnd: 0, dataEnd: 0, hashPrime: 1, variables: {} };`,
 				`export const CORE_DUMP_SIZE = ${dump.size};`,
 				`export const CORE_DUMP_RUNS = ${JSON.stringify(dump.runs)};`,
+				`export const CORE_DUMP_PLAN = [0, ${dump.runs[1] ?? 0}];`,
 				`export const ENGINE_ID = ${JSON.stringify(ENGINE_ID_PLACEHOLDER)};`,
 				`export const INVENTORY = ${JSON.stringify({ engineId: ENGINE_ID_PLACEHOLDER })};`,
 			].join('\n'),

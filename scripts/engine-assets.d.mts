@@ -27,8 +27,16 @@ export declare function packCoreDump(
 	align?: number,
 ): { size: number; runs: number[]; bytes: Uint8Array };
 
-/** The committed dump as the worker string carries it: packed, and `gz` the gzip of its bytes. */
-export declare function encodeCoreDump(root: string): { size: number; runs: number[]; gz: Uint8Array };
+/**
+ * The committed dump as the payload carries it: packed, and `gz` the gzip of its bytes laid out by
+ * `plan` (engine-src/unshuffle.ts).
+ */
+export declare function encodeCoreDump(root: string): {
+	size: number;
+	runs: number[];
+	plan: number[];
+	gz: Uint8Array;
+};
 
 export declare function buildWorker(
 	root: string,

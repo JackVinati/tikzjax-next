@@ -4490,7 +4490,7 @@ the same engine byte for byte.
 **What the format lost.** Debian lists every installed language in `language.dat`, so the format had
 the hyphenation patterns of three kinds of Greek, which only babel can select and babel is not
 bundled. Without them the dump has 5.3 million bytes that are not zero instead of 11.3, `main.js` goes
-from 10.4 to 6.3 MB, and what a reset copies between two diagrams from 26.5 to 17.6 MiB.
+from 10.4 to 6.3 MB (and then to 4.8, D50), and what a reset copies between two diagrams from 26.5 to 17.6 MiB.
 
 **What draws differently.** The golden corpus has 51 fixtures, too few for three years of TeX, so
 5,665 examples were taken out of the manuals of pgf, pgfplots, circuitikz, chemfig, tikz-cd, forest,
@@ -4584,6 +4584,43 @@ of every note would, on every keystroke, for that.
 
 Writing `<!-- -->` for every block would have ended the double drawing too, with the whole TeX in grey
 under each diagram, for new regions only, and unread by 0.2.x.
+
+---
+
+## D50 — TeX's memory packed along its lists, and main.js under 5 MB
+
+**Date of record: 2026-12-11.** Obsidian Sync Standard copies files of up to 5 MB
+(https://obsidian.md/sync; Plus, 200 MB). `main.js` was over it in every release, so a device whose
+plugins come by Sync got a new manifest.json and kept its old main.js (D34). After D47 it was 6.3 MB,
+4.1 MB of compressed engine in base64 and 0.8 MB of code.
+
+**Not another compressor.** LZMA would have done it as things lay, 4.78 MB, with a decoder to ship and
+write, and its decoding to pay at each start: 121 ms natively where gzip takes 26. zstd came to 5.41.
+And gzip is the one the platform inflates by itself, on every phone since iOS 16.4.
+
+**Another order.** 5.2 of the dump's 13.8 MB of runs are the top of TeX's `mem`: 645,000 words, each a
+link and an info, which are the macros of LaTeX, pgf and TikZ as linked lists of tokens. TeX hands out
+words from a list of free ones, so a macro lies in pieces all over, and gzip, which looks back 32 KB,
+finds little of it twice. The build writes them along the lists instead: which of the 17,682 infos each
+word has, in the order the macro reads, and how far each link points, in a byte for the 348,000 that
+point near. That part goes from 2,138 to 1,045 KB gzipped. `str_start`, numbers that only grow, is kept
+as differences, 65 KB to 22. The whole dump goes from 2.77 to 1.62 MB and `main.js` to 4.79.
+
+`scripts/shuffle-dump.mjs` lays it out, with a plan of a dozen numbers in the worker, and
+`engine-src/unshuffle.ts` puts it back before anything reads it. The build puts it back too, with the
+worker's own code, and does not finish unless every byte is the dump's: TeX starts from the memory it
+started from before. The first version of the format lost one word in 3.4 million, the head of TeX's
+page list, which points at itself, and that comparison is what found it.
+
+**What a start costs**, posting the payload to `ready`, median of 15 in headless Chromium 1223 on the
+desktop of D14: 81 ms with 0.2.7, 57 before this, 60 with it. JavaScript without a JIT, as Lockdown Mode
+leaves it, 7 starts: 89, 56 and 140 ms. The first version took 310 there. It kept two more arrays in
+planes of bytes, for 31 KB, marked each word it passed to know where a list ended, and read four bytes a
+link; now the end is written down, and most links are a byte. No phone has run it yet.
+
+**Left for when it is needed**: the TeX files, 1.37 MB gzipped one by one so that each opens alone, take
+1.27 with a dictionary of 16 KB shared among them, which deflate allows for. There are 0.2 MB to grow
+into before that. The Engine workflow fails at 5,000,000 bytes.
 
 ---
 

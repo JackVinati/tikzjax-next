@@ -63,24 +63,25 @@ describe('the notice that main.js and manifest.json are out of step', () => {
 		);
 		expect(text).toContain('with BRAT, its "Choose a single plugin to reinstall"');
 		expect(text).toContain('from the community store, uninstall it and install it again');
-		expect(text).toContain('turn off "Installed community plugins" in Sync\'s settings');
+		// Both files are under its limit since 0.3.0 (D50), so there is nothing to turn off.
+		expect(text).not.toContain('Sync Standard');
 		expect(notice?.message.querySelector('a')?.getAttribute('href')).toBe(README_OUT_OF_STEP);
 	});
 
 	/*
-	 * An older manifest.json beside a newer main.js warns too (D34), and Sync Standard's copying a new
-	 * manifest.json is no explanation of it: a sync service or a backup brought the old one back.
+	 * An older manifest.json beside a newer main.js warns too (D34), and an update that reached only
+	 * the manifest.json is no explanation of it: a sync service or a backup brought the old one back.
 	 */
-	it('says something else left them so where manifest.json is the older, and that Sync Standard only can', () => {
+	it('says what can have left them so, each way round', () => {
 		const older = outOfStepNotice('0.2.1-beta.3', '0.2.0', '')?.message.textContent ?? '';
 		expect(older).toContain(
 			'This device runs main.js from version 0.2.1-beta.3, while its manifest.json says 0.2.0, an older one',
 		);
 		expect(older).toContain('something brought back the old manifest.json, a sync service or a backup');
-		expect(older).not.toContain('copies a new manifest.json');
+		expect(older).not.toContain('brought the new manifest.json');
 		expect(older).toContain('with BRAT, its "Choose a single plugin to reinstall"');
 		const newer = outOfStepNotice('0.2.1-beta.3', '0.2.1', '')?.message.textContent ?? '';
-		expect(newer).toContain('Obsidian Sync Standard can leave the plugin like this');
+		expect(newer).toContain('brought the new manifest.json here and not the new main.js');
 	});
 
 	it('is shown once for each pair of versions', () => {
