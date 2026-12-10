@@ -3,6 +3,17 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
+## 0.2.7 — 2026-12-10
+
+No diagram that drew without an error draws differently, and none of those is compiled again after
+the update.
+
+- Two more LaTeX packages: `xargs`, for commands with several optional arguments, which packages
+  such as `stanli` are built on, and `verbatim`. A diagram that was drawn without a package, with
+  "LaTeX Error: File `xargs.sty' not found" under it, is compiled again the next time it is shown,
+  now and after any later update of the TeX engine.
+  Contributed by zCri in [pull request #24](https://github.com/JackVinati/tikzjax-next/pull/24).
+
 ## 0.2.6 — 2026-12-09
 
 No diagram draws differently, and none is compiled again after the update.
