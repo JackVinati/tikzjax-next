@@ -26,20 +26,13 @@ ARG TEXLIVE=apt
 # `node --version` and is committed — a floating major would surface every Node patch release as a
 # change to the committed engine.
 #
-# 22, not 24 or 26: web2js's lockfile pins nan 2.22.0 for node-kpathsea, and nan 2.22.0's
-# ScriptOrigin shim does not compile against the V8 in Node 24 and later (nodejs/nan#978). Node 20,
-# used until 2026-10, has been end-of-life since April.
-#
-# MOVE OFF 22 BEFORE 2027-04-30, when it reaches end of life. Waiting for web2js to bump nan is not a
-# plan: it has had no commit since 2025-01 and its one pull request was closed unmerged. The fix is
-# local. node-kpathsea asks for nan ^2.19.0, and nan 2.27 supports Node 26, so in the web2js step
-# below: `npm ci --ignore-scripts`, then `npm install --no-save --no-package-lock nan@<current>`, then
-# `npm rebuild node-kpathsea` — in that order, because a plain `npm ci` compiles node-kpathsea against
-# 2.22.0 and fails before anything can replace it, and an `overrides` entry makes `npm ci` refuse the
-# lockfile. BUILD-MANIFEST.txt records `node --version`, so the bump must ship in one commit with a
-# rebuilt engine-build/out, or the Engine check reports an engine that changed while its inputs did not.
-ARG NODE_VERSION=22.23.3
-ARG NODE_SHA256=df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de
+# 26, the current LTS. web2js's lockfile pins nan 2.22.0 for node-kpathsea, whose ScriptOrigin shim
+# does not compile against the V8 in Node 24 and later (nodejs/nan#978), and web2js has had no commit
+# since 2025-01, so the web2js step below puts a newer nan in its place. BUILD-MANIFEST.txt records
+# `node --version`, so a bump ships in one commit with a rebuilt engine-build/out, or the Engine check
+# reports an engine that changed while its inputs did not.
+ARG NODE_VERSION=26.15.0
+ARG NODE_SHA256=8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
 
 ENV DEBIAN_FRONTEND=noninteractive \
     DEBCONF_NONINTERACTIVE_SEEN=true \
@@ -119,8 +112,33 @@ RUN git clone --quiet https://github.com/drgrice1/web2js.git /opt/src/web2js \
 
 # npm dependencies and the font archive are baked in too, so a build needs no registry, no CTAN
 # mirror and no GitHub — `docker run` is entirely offline and therefore actually reproducible.
-RUN cd /opt/src/web2js  && npm ci --no-audit --no-fund \
-    && cd /opt/src/tikzjax && npm ci --no-audit --no-fund
+#
+# node-kpathsea, the one native module, is compiled apart, after nan 2.30.0 has taken the place of the
+# 2.22.0 in web2js's lockfile, which Node 24 and later refuse. In that order because a plain `npm ci`
+# compiles it against 2.22.0 and fails before anything can replace it, and an `overrides` entry makes
+# `npm ci` refuse the lockfile. nan is headers only, inside the ^2.19.0 node-kpathsea asks for, and
+# pinned by npm's integrity as binaryen is below. `nodedir` is the Node unpacked above, whose headers
+# node-gyp would otherwise download.
+ARG NAN_VERSION=2.30.0
+ARG NAN_INTEGRITY=sha512-P5mokDkSvCGBz6mZDD/2l+w9QoICRXdCyZ9ONGmTePr40oihJg3Kpn0YU3twKd6PJnwSlLBWNQeOT6yWEV2c4A==
+RUN set -eu; \
+    cd /opt/src/web2js; \
+    npm ci --ignore-scripts --no-audit --no-fund; \
+    curl -fsSL --retry 3 --retry-delay 2 \
+        "https://registry.npmjs.org/nan/-/nan-${NAN_VERSION}.tgz" -o /tmp/nan.tgz; \
+    got=$(node -e 'const c = require("crypto"), fs = require("fs"); \
+        process.stdout.write("sha512-" + c.createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64"))' \
+        /tmp/nan.tgz); \
+    [ "$got" = "$NAN_INTEGRITY" ] \
+        || { echo "nan ${NAN_VERSION} is ${got}, not the published ${NAN_INTEGRITY}" >&2; exit 1; }; \
+    rm -rf node_modules/nan; mkdir node_modules/nan; \
+    tar -xzf /tmp/nan.tgz -C node_modules/nan --strip-components=1 --no-same-owner; \
+    rm /tmp/nan.tgz; \
+    cd node_modules/node-kpathsea; \
+    node /usr/local/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js rebuild --nodedir=/usr/local; \
+    cd /opt/src/web2js; \
+    node -e 'require("node-kpathsea")'
+RUN cd /opt/src/tikzjax && npm ci --no-audit --no-fund
 
 # bakoma.zip is the Computer Modern Type 1 set the font pipeline converts to WOFF2. It is pinned
 # by CONTENT, not by URL: mirrors.ctan.org is a redirector, so the mirror you get depends on where
