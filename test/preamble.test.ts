@@ -216,6 +216,30 @@ describe('nesting', () => {
 		expect(resolved.text).not.toContain('%:input');
 	});
 
+	it('reads a file with CRLF, or lone CR, line endings as the same file with LF', async () => {
+		// TeX takes the CR for the end of the line and the LF for another: in expl3 code, where a line
+		// break is nothing, each became a space, and an argument on a line of its own failed with
+		// "Argument of \\my_word:n has an extra }".
+		const base =
+			'\\ExplSyntaxOn\n\\cs_new:Npn \\my_word:n #1\n  {\n    #1\n  }\n\\ExplSyntaxOff\n%:input child.tex\n';
+		const child = '\\def\\child{1}\n';
+		const as = (eol: string) =>
+			resolve(
+				new FakeVault({
+					'notes/base.tex': base.replaceAll('\n', eol),
+					'notes/child.tex': child.replaceAll('\n', eol),
+				}),
+				{ blockPath: 'base.tex' },
+			);
+
+		const lf = await as('\n');
+		expect(lf.text).not.toContain('\r');
+		// The digests too, so a vault that git or Sync checks out with other line endings on another
+		// device finds the same diagrams in its cache.
+		expect(await as('\r\n')).toEqual(lf);
+		expect(await as('\r')).toEqual(lf);
+	});
+
 	it('leaves %!tikz lines in an included file alone', async () => {
 		// A block option in a shared file would silently re-scale every diagram that includes it.
 		const vault = new FakeVault({ 'notes/base.tex': '%!tikz scale=4\n\\def\\a{1}' });

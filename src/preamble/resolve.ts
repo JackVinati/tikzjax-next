@@ -265,7 +265,7 @@ async function expand(
 		return NOTHING;
 	}
 
-	// The digest is over the bytes as read, never over the expansion: `depHashes` answers "has this
+	// The digest is over the text as read, never over the expansion: `depHashes` answers "has this
 	// FILE changed", and an expansion-level digest would make every file in a chain appear to change
 	// whenever any file below it did.
 	ctx.hashes.set(canonical, ctx.hash(text));
@@ -312,13 +312,18 @@ async function expand(
  * directive naming the same file, an include policy someone loosens later), and a resolution that
  * read a file twice could see two different versions of it mid-edit and hash one while emitting the
  * other. Cheap insurance against a cache key that does not match its own text.
+ *
+ * With its line endings made LF, as a block's are (source/normalize.ts). Obsidian hands a file over as
+ * it is on disk, and the CR of a file written on Windows reached TeX, which takes it for the end of
+ * the line: in expl3 code, where a line break is nothing, each became a space, and an argument on a
+ * line of its own an error (internal/DECISIONS.md D48).
  */
 function read(ctx: Ctx, canonical: string): Promise<string> {
 	const pending = ctx.reads.get(canonical);
 	if (pending !== undefined) return pending;
 	// `ctx.source.read` may throw synchronously; wrapping keeps that on the promise, where the one
 	// try/catch in `expand` already handles it.
-	const started = (async () => ctx.source.read(canonical))();
+	const started = (async () => (await ctx.source.read(canonical)).replace(/\r\n?/g, '\n'))();
 	ctx.reads.set(canonical, started);
 	return started;
 }
