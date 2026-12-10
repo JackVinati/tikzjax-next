@@ -27,18 +27,16 @@
  * exact inverse rather than a re-serialization that could drift; and a reader of the raw markdown
  * (git, another editor, Publish's source view) still has the TeX.
  *
- * OPEN QUESTION, to settle in the app rather than by argument. A fenced code block interrupts a
- * paragraph; an embed and a `%%` line do not, at least in CommonMark. So a fence written directly
- * under a line of text may, after finalizing, leave the embed absorbed into that paragraph and the
- * `%%` failing to open a block comment — which would show the TeX source as visible text.
+ * Reading view ends a `%%` comment at the next `%%` anywhere, and `%%` is an ordinary comment in TeX,
+ * so a block with one in it goes inside an HTML comment instead, `<!--` and `-->` on lines of their
+ * own, which ends at the first `-->`. A block with both is refused (`canFinalize`): no comment
+ * Obsidian has can hold it. Everything that reads a note back knows both forms, and finalize writes
+ * nothing it would not find again.
  *
- * No blank line is inserted to pre-empt that, for two reasons. Obsidian's `%%` is not CommonMark and
- * is likely handled per-line, so the premise may simply be false here. And the fix is not reversible:
- * after inserting one, "the note already had a blank line" and "finalize added one" are
- * indistinguishable, so un-finalize could not be an exact inverse — and a byte-exact round trip is
- * the property that makes finalize safe to run on someone's notes at all.
- *
- * It is in the release checklist as a manual check.
+ * A region directly under a line of text, with no blank line between, is left as it is. In
+ * CommonMark an embed and a `%%` line do not interrupt a paragraph, but Obsidian's do: checked in
+ * 1.15.1 (internal/DECISIONS.md D48), where neither form shows any of the TeX. A blank line added to
+ * be safe could not be taken back by un-finalize, which would not know who wrote it.
  *
  * OFFSETS ARE INVALIDATED BY ANY EDIT. `findTikzBlocks` returns spans against the text it was
  * given; a caller finalizing several blocks must either work back-to-front through the array or
@@ -55,7 +53,7 @@ export interface TikzBlockSpan {
 	 * last character of the closing fence line and does NOT include that line's terminator.
 	 *
 	 * When `finalized` is true the span widens to the whole finalized region — the `![[…]]` embed
-	 * line, the `%%` wrapper and the fence inside it — because that is exactly what
+	 * line, the comment and the fence inside it — because that is exactly what
 	 * `unfinalizeBlock` must remove. A caller forced to re-derive the embed's extent itself could
 	 * disagree with this module about where the region begins, and the disagreement would eat a
 	 * line of someone's note.
@@ -109,6 +107,8 @@ export interface TikzBlockSpan {
 //    Obsidian's own docs use for a block comment and the shape this module writes, and the
 //    alternative — counting `%%` tokens anywhere — is actively wrong, because `%%` is an ordinary
 //    double comment in TeX and appears inside real tikz sources.
+//  * An HTML COMMENT is read when `<!--` starts its line, and ends at the first `-->`, fences or
+//    not, as in Obsidian. One that starts in the middle of a line is not read as one.
 //  * An UNCLOSED `%%` comments the rest of the note, which is what Obsidian renders. A block after
 //    a stray `%%` line is therefore not reported: it does not render, so it has nothing to
 //    finalize.
@@ -126,6 +126,35 @@ const ITEM_START = /^[ \t]*(?:[*+-]|\d+[.)])(?:[ \t]|$)/;
 const ITEM_BREAK = /^[ \t]*(?:#{1,6}(?:[ \t]|$)|([-*_])(?:[ \t]*\1){2,}[ \t]*$|%%[^%]*$)/;
 /** A line that is nothing but `%%`. See the note above on why nothing looser is accepted. */
 const COMMENT_DELIMITER = /^[ \t]*%%[ \t]*$/;
+/** A line that starts an HTML comment. */
+const HTML_COMMENT = /^[ \t]*<!--/;
+
+/** A comment finalize keeps a fence in. */
+interface Wrapper {
+	open: string;
+	close: string;
+	/** A line that is the opening marker alone, and one that is the closing marker alone. */
+	openLine: RegExp;
+	closeLine: RegExp;
+}
+
+const PERCENT: Wrapper = {
+	open: '%%',
+	close: '%%',
+	openLine: COMMENT_DELIMITER,
+	closeLine: COMMENT_DELIMITER,
+};
+const HTML: Wrapper = {
+	open: '<!--',
+	close: '-->',
+	openLine: /^[ \t]*<!--[ \t]*$/,
+	closeLine: /^[ \t]*-->[ \t]*$/,
+};
+
+/** The comment whose end is nowhere in the fence, `%%` when either will do; null when both are. */
+function wrapperFor(fenceText: string): Wrapper | null {
+	return [PERCENT, HTML].find((w) => !fenceText.includes(w.close)) ?? null;
+}
 /** A wiki embed alone on its line. Markdown-style `![](x.svg)` is not written by us, so not read. */
 const EMBED_LINE = /^[ \t]*!\[\[[^\]]+\]\][ \t]*$/;
 
@@ -502,6 +531,17 @@ function scan(noteText: string): ScannedBlock[] {
 			continue;
 		}
 
+		if (HTML_COMMENT.test(line.text)) {
+			const region = matchFinalizedRegion(lines, i);
+			if (region) {
+				blocks.push({ span: region.span, inPlace: true });
+				i = region.nextLine;
+				continue;
+			}
+			i = skipHtmlComment(lines, i);
+			continue;
+		}
+
 		i++;
 	}
 
@@ -514,7 +554,7 @@ interface FinalizedMatch {
 }
 
 /**
- * `openLine` is the `%%` that opens the wrapper; the embed sits on the line above it.
+ * `openLine` is the `%%` or `<!--` that opens the wrapper; the embed sits on the line above it.
  *
  * This runs BEFORE the generic comment skip, and that order is the whole trick: a finalized block
  * is by construction a fence inside a comment, i.e. exactly the thing the comment rule is there to
@@ -525,6 +565,9 @@ function matchFinalizedRegion(lines: Line[], openLine: number): FinalizedMatch |
 	const embed = lines[openLine - 1];
 	if (!embed || !EMBED_LINE.test(embed.text)) return null;
 
+	const wrapper = [PERCENT, HTML].find((w) => w.openLine.test(lines[openLine]?.text ?? ''));
+	if (!wrapper) return null;
+
 	const fenceLine = lines[openLine + 1];
 	if (!fenceLine) return null;
 	const fence = matchOpener(fenceLine.text);
@@ -534,7 +577,7 @@ function matchFinalizedRegion(lines: Line[], openLine: number): FinalizedMatch |
 	if (extent.closeLine === null) return null;
 
 	const closer = lines[extent.closeLine + 1];
-	if (!closer || !COMMENT_DELIMITER.test(closer.text)) return null;
+	if (!closer || !wrapper.closeLine.test(closer.text)) return null;
 
 	return {
 		span: {
@@ -572,12 +615,41 @@ function skipComment(lines: Line[], openLine: number): number {
 	return lines.length;
 }
 
+/**
+ * Skip an HTML comment, to the line after the one its first `-->` is on. Not stepping over fences,
+ * unlike above: a fence hides nothing from it, which is why a block with `-->` in its TeX is never
+ * put in one.
+ */
+function skipHtmlComment(lines: Line[], openLine: number): number {
+	for (let j = openLine; j < lines.length; j++) {
+		const text = lines[j]?.text ?? '';
+		// On the opening line, only past the marker: `<!-->` is an open comment.
+		const from = j === openLine ? text.indexOf('<!--') + 4 : 0;
+		if (text.includes('-->', from)) return j + 1;
+	}
+	return lines.length;
+}
+
 // -------------------------------------------------------------------------------------------
 // Rewrites
 
 /**
+ * Whether `finalizeBlock` will take the block. It does not when the TeX has both `%%` and `-->` in it,
+ * when the fence is never closed, or when what stands above would take the region in: an unclosed
+ * fence on a list item's marker line runs on into an HTML comment under it, though not into a `%%`.
+ */
+export function canFinalize(noteText: string, span: TikzBlockSpan): boolean {
+	try {
+		finalizeBlock(noteText, span, 'diagram.svg');
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Replace a block with its finalized form: an `![[attachmentName]]` embed followed by the original
- * fence, verbatim, inside a `%%` comment.
+ * fence, verbatim, inside a comment (`wrapperFor`).
  *
  * `attachmentName` is the file name as it should appear in the embed, extension included — i.e.
  * what `fileManager.getAvailablePathForAttachment` handed the caller, made vault-relative or
@@ -585,32 +657,43 @@ function skipComment(lines: Line[], openLine: number): number {
  * exist is a broken image in every reader, and guessing an extension for the caller is how that
  * happens.
  *
- * Re-finalizing an already-finalized span is supported and rewrites only the embed, so pointing a
- * block at a freshly rendered attachment never touches the preserved source.
+ * Re-finalizing an already-finalized span is supported and rewrites the embed and the comment's
+ * markers, so pointing a block at a freshly rendered attachment never touches the preserved source.
  *
  * Throws rather than guessing when the span no longer describes the text (the note changed under
- * the caller) or when the fence is unterminated — see `fenceTextOf`.
+ * the caller), when the fence is unterminated — see `fenceTextOf` — when no comment can hold the TeX,
+ * or when the region written would not be found again, so that it could not be undone.
  */
 export function finalizeBlock(noteText: string, span: TikzBlockSpan, attachmentName: string): string {
 	assertEmbeddableName(attachmentName);
 	const fenceText = fenceTextOf(noteText, span);
+	const wrapper = wrapperFor(fenceText);
+	if (!wrapper) {
+		throw new Error('tikz finalize: the TeX has both %% and --> in it, so no comment can hold it');
+	}
 	const eol = eolWithin(noteText, span);
 	const indent = leadingWhitespace(fenceText);
 
-	// The `%%` markers take the fence's own indentation, so finalizing a diagram that lives in a
-	// list item leaves the whole region inside that list item.
-	const region = [`${indent}![[${attachmentName}]]`, `${indent}%%`, fenceText, `${indent}%%`].join(eol);
+	// The comment's markers take the fence's own indentation, so finalizing a diagram that lives in
+	// a list item leaves the whole region inside that list item.
+	const region = [
+		`${indent}![[${attachmentName}]]`,
+		`${indent}${wrapper.open}`,
+		fenceText,
+		`${indent}${wrapper.close}`,
+	].join(eol);
 
-	// Nothing is inserted before the region. See the OPEN QUESTION in this file's header: a
-	// separator would be the obvious guard against the embed being absorbed into a preceding
-	// paragraph, but it cannot be undone — after one exists, "the note already had it" and
-	// "finalize added it" are the same bytes — and un-finalize being an exact inverse is what makes
-	// this safe to run over someone's notes.
-	return noteText.slice(0, span.start) + region + noteText.slice(span.end);
+	// Nothing is inserted before the region, not even a blank line: see this file's header.
+	const out = noteText.slice(0, span.start) + region + noteText.slice(span.end);
+	const end = span.start + region.length;
+	if (!findTikzBlocks(out).some((b) => b.finalized && b.start === span.start && b.end === end)) {
+		throw new Error('tikz finalize: the block could not be found again where it is, so not undone');
+	}
+	return out;
 }
 
 /**
- * The exact inverse: restore the fence and remove the embed and its `%%` wrapper.
+ * The exact inverse: restore the fence and remove the embed and the comment around it.
  *
  * A span that is not finalized returns the note unchanged rather than throwing, so a caller can
  * map un-finalize over every block in a note without filtering first. A span that CLAIMS to be
@@ -645,8 +728,8 @@ function fenceTextOf(noteText: string, span: TikzBlockSpan): string {
 		const fence = first ? matchOpener(first.text) : null;
 		if (!fence) throw new Error('tikz finalize: span does not start at a code fence');
 		if (scanFence(lines, 0, fence).closeLine === null) {
-			// An unterminated fence cannot round-trip: wrapped in `%%`, its own missing closer
-			// swallows the trailing `%%`, so the region would no longer scan as finalized and
+			// An unterminated fence cannot round-trip: its own missing closer swallows the
+			// comment's end, so the region would no longer scan as finalized and
 			// un-finalize could never give the note back. Refusing is the honest failure.
 			throw new Error('tikz finalize: refusing to finalize an unterminated code fence');
 		}
@@ -663,7 +746,7 @@ function fenceTextOf(noteText: string, span: TikzBlockSpan): string {
 		!fenceLine ||
 		!fence ||
 		!EMBED_LINE.test(embed.text) ||
-		!COMMENT_DELIMITER.test(opener.text)
+		![PERCENT, HTML].some((w) => w.openLine.test(opener.text))
 	) {
 		throw new Error('tikz finalize: span is marked finalized but does not contain a finalized block');
 	}
@@ -701,7 +784,7 @@ function assertEmbeddableName(name: string): void {
 	// doubled one. `![[a]b.svg]]` closes at the first `]]` it can find and matches neither
 	// Obsidian's wiki-link grammar (which excludes `[` and `]` from a link target) nor this
 	// module's own `EMBED_LINE`. The consequence is the one thing finalize must never do: the
-	// region stops scanning as finalized, so the preserved TeX is sealed inside a `%%` comment that
+	// region stops scanning as finalized, so the preserved TeX is sealed inside a comment that
 	// un-finalize can no longer reopen, and the embed does not render either — which is the entire
 	// point of writing it. Found in review by round-tripping every name shape a vault can produce.
 	if (/[\r\n]/.test(name) || /[[\]]/.test(name)) {

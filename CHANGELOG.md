@@ -6,7 +6,8 @@ top of its notes on GitHub, and will not publish a version that has none.
 ## 0.3.0 — unreleased
 
 Diagrams that use circuitikz, chemfig or siunitx are compiled once more after the update, since new
-versions of those packages draw some symbols differently. No other diagram is.
+versions of those packages draw some symbols differently, and so are those under a preamble file with
+Windows line endings. No other diagram is.
 
 - TeX Live 2026, where it was TeX Live 2023: LaTeX of November 2026, pgf and TikZ 3.1.12, pgfplots
   1.18.3, circuitikz 1.8.7, chemfig 1.84, siunitx 3.6.8, amsmath 2.18 and mathtools 1.32. I drew the
@@ -15,6 +16,14 @@ versions of those packages draw some symbols differently. No other diagram is.
 - siunitx keeps the sign of an angle with no degrees: `\ang{-0;1;}` is −1′, where it was 0°1′.
 - `\usetikzlibrary` finds `colorbrewer`, `colortol` and `dateplot`, which only `\usepgfplotslibrary`
   found before.
+- Finalize works for a diagram with `%%` in its TeX, such as a `%% axes` comment. Reading view took
+  that `%%` for the end of the comment Finalize keeps the source in, and showed the rest of the TeX as
+  text. Such a diagram's source is now kept in an HTML comment, `<!-- … -->`, and a note finalized
+  before is repaired by un-finalizing and finalizing it again. A diagram whose TeX has both `%%` and
+  `-->` is left as it is, and a fence that is never closed no longer stops Finalize for the whole note.
+- A preamble file saved with Windows line endings is read as any other. expl3 code in one could fail
+  with "Argument of \… has an extra }", or add spaces. Diagrams that use such a file are compiled
+  once more.
 - `main.js` is 6.3 MB, where it was 10.4 MB. What went is mostly hyphenation patterns for Greek, which
   nothing in the plugin could use.
 - TeX takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one.

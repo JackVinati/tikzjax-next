@@ -4521,6 +4521,45 @@ one. The new kernel does more at `\begin{document}`. Nothing here was measured o
 
 ---
 
+## D48 — Finalize around a `%%` in the TeX, and the line endings of a preamble file
+
+**Date of record: 2026-12-10.** Checked in Obsidian 1.15.1 on Windows, in a vault of its own.
+
+**Finalize.** It kept the source in a `%%` comment, which Reading view ends at the next `%%` anywhere.
+With a `%% axes` line in the TeX, the rest of it showed as text and the closing `%%` opened a comment
+over the note below. `<!--` and `-->` on lines of their own hold the same fence with nothing of it
+showing, blank lines, fences and all: at the top level, in a list, loose and tight, directly under a
+line of text and directly above one. An HTML comment ends at the first `-->`, and `edge[-->]` is TikZ, so
+neither form holds everything.
+
+So: `%%` unless the fence has one in it, then an HTML comment unless it has a `-->`, else the block is
+left alone and the notice says so. `%%` stays the first choice because 0.2.x reads only that back, and
+a note is often open on a device that has not updated. The scanner knows both, so a region written
+before is un-finalized as it was, and finalizing it again moves it to the comment that holds it.
+
+The scanner also steps over HTML comments now, which it has to, writing them: a commented-out fence does
+not render, and finalizing one would have closed the comment it was in. And `finalizeBlock` looks for the
+region in what it is about to return, and refuses if it is not there. The generated notes of
+`test/finalize.test.ts` asked for that one: a fence left open on a list item's marker line runs on into
+an HTML comment below it, where a `%%` ends the item.
+
+The question in `finalize.ts`'s header since 0.1.0, whether a region right under a line of text would be
+taken into the paragraph, is answered: it is not, in either form.
+
+**Seen, and left.** Live Preview draws the fence in a `%%` comment, under the embed that replaces it, so
+while editing a finalized diagram shows twice. It does not draw one in an HTML comment.
+
+**Line endings.** Obsidian hands a code-block processor LF in both views, from a CRLF note too, and
+`normalize.ts` would see to it anyway, so the CRLF question of `TODO.md` §2 was only ever the fixtures'.
+A preamble file is read with `cachedRead`, which gives it as it is on disk. TeX takes the CR for the end
+of the line, and then there is a line that is empty but for its end. In most code both are a space where
+a space is nothing. In expl3 code they are not: a function with its body on lines of its own failed with
+"Argument of \my_word:n has an extra }". `resolve.ts` makes every file LF as it reads it, before the
+digest, so the diagrams under a CRLF preamble compile once more, and a vault checked out with either
+ending shares its keys.
+
+---
+
 ## Open, still needing a human
 
 1. ~~**An iOS device to test on.**~~ **Resolved 2026-08-31: the maintainer has an iPhone and an

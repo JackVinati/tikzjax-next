@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	asProcessorSource,
 	asReadingView,
+	canFinalize,
 	findTikzBlockAt,
 	findTikzBlocks,
 	finalizeBlock,
@@ -409,6 +410,106 @@ describe('finalizeBlock', () => {
 		expect(() => finalizeBlock('short', { ...stale, start: 0, end: 900 }, 'd.svg')).toThrow(
 			/out of range/,
 		);
+	});
+});
+
+/**
+ * Reading view ends a `%%` comment at the next `%%` anywhere, so one around TeX with a `%% axes` line
+ * showed the rest of the source as text and ran into the note after it. Checked in Obsidian 1.15.1,
+ * as is that nothing shows of any of these regions: internal/DECISIONS.md D48.
+ */
+describe('a block whose TeX has %% in it', () => {
+	const fence = ['```tikz', '%% axes', '\\draw (0,0) -- (1,1);', '', '\\node {x}; %%% end', '```'];
+	const text = note(['Before', '', ...fence, '', 'After', '']);
+
+	it('is kept in an HTML comment, which %% does not end', () => {
+		expect(finalizeBlock(text, only(findTikzBlocks(text)), 'a.svg')).toBe(
+			note(['Before', '', '![[a.svg]]', '<!--', ...fence, '-->', '', 'After', '']),
+		);
+	});
+
+	it('is found again as finalized, and un-finalizes byte for byte', () => {
+		for (const eol of ['\n', '\r\n']) {
+			const original = note(
+				['- item', '', ...fence.map((l) => (l ? `  ${l}` : l)), '', 'After', ''],
+				eol,
+			);
+			const done = finalizeBlock(original, only(findTikzBlocks(original)), 'a.svg');
+			const span = only(findTikzBlocks(done));
+			expect(span.finalized).toBe(true);
+			expect(sliceOf(done, span)).toBe(
+				note(['  ![[a.svg]]', '  <!--', ...fence.map((l) => (l ? `  ${l}` : l)), '  -->'], eol),
+			);
+			expect(unfinalizeBlock(done, span)).toBe(original);
+		}
+	});
+
+	it('is still found, undone and repaired in a %% comment, where 0.2.x put it', () => {
+		const old = note(['Before', '', '![[a.svg]]', '%%', ...fence, '%%', '', 'After', '']);
+		const span = only(findTikzBlocks(old));
+		expect(span.finalized).toBe(true);
+		expect(unfinalizeBlock(old, span)).toBe(text);
+		expect(finalizeBlock(old, span, 'b.svg')).toBe(
+			note(['Before', '', '![[b.svg]]', '<!--', ...fence, '-->', '', 'After', '']),
+		);
+	});
+
+	it('keeps the %% comment for TeX with --> in it, which would end an HTML one', () => {
+		const arrow = ['```tikz', '\\draw (0,0) edge[-->] (1,1);', '```'];
+		const source = note(arrow);
+		expect(finalizeBlock(source, only(findTikzBlocks(source)), 'a.svg')).toBe(
+			note(['![[a.svg]]', '%%', ...arrow, '%%']),
+		);
+	});
+
+	it('refuses TeX with both, which neither comment can hold', () => {
+		const both = note(['```tikz', '%% axes', '\\draw (0,0) edge[-->] (1,1);', '```', '', ...fence]);
+		const [first, second] = findTikzBlocks(both) as [TikzBlockSpan, TikzBlockSpan];
+		expect(canFinalize(both, first)).toBe(false);
+		expect(() => finalizeBlock(both, first, 'a.svg')).toThrow(/both/);
+		expect(canFinalize(both, second)).toBe(true);
+	});
+
+	it('refuses where a list item left open above would take the comment in', () => {
+		const text = note(['1. ```tikz', ...fence]);
+		const span = only(findTikzBlocks(text));
+		expect(canFinalize(text, span)).toBe(false);
+		expect(() => finalizeBlock(text, span, 'a.svg')).toThrow(/found again/);
+		// And a fence that is never closed, which used to stop Finalize for the whole note.
+		const open = note(['```tikz', '\\draw (0,0);']);
+		expect(canFinalize(open, only(findTikzBlocks(open)))).toBe(false);
+	});
+});
+
+describe('findTikzBlocks: HTML comments', () => {
+	const fence = ['```tikz', '\\draw (0,0);', '```'];
+
+	it('does not report a fence inside one, which does not render', () => {
+		expect(findTikzBlocks(note(['<!--', ...fence, '-->', '']))).toEqual([]);
+		expect(findTikzBlocks(note(['<!-- the old one', ...fence, 'and why -->', '']))).toEqual([]);
+		// Not even a finalized region's: the embed is not in front of this one.
+		expect(findTikzBlocks(note(['![[a.svg]]', '', '<!--', ...fence, '-->']))).toEqual([]);
+	});
+
+	it('reads on after the first -->, wherever it is', () => {
+		for (const comment of [['<!-- x -->'], ['<!--', 'x', '-->'], ['<!-- x', '', 'y --> z']]) {
+			const text = note([...comment, ...fence, '']);
+			expect(sliceOf(text, only(findTikzBlocks(text))), comment.join(' | ')).toBe(note(fence));
+		}
+	});
+
+	it('takes an unclosed one to hide the rest of the note', () => {
+		expect(findTikzBlocks(note(['<!--', 'x', '', ...fence, '']))).toEqual([]);
+	});
+
+	it('does not call a region finalized whose comment opens one way and closes the other', () => {
+		for (const [open, close] of [
+			['%%', '-->'],
+			['<!--', '%%'],
+		] as const) {
+			const text = note(['![[a.svg]]', open, ...fence, close, '']);
+			expect(findTikzBlocks(text).filter((b) => b.finalized)).toEqual([]);
+		}
 	});
 });
 

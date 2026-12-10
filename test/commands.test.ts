@@ -343,6 +343,28 @@ describe('the commands at the cursor', () => {
 		await vi.waitFor(() => expect(lastNotice()).toBe('Finalized 2 diagram(s).'));
 		expect(findTikzBlocks(w.vault.get('folder/note.md') ?? '').every((s) => s.finalized)).toBe(true);
 	});
+
+	it('Finalize leaves a diagram whose TeX no comment can hold, says so, and writes nothing for it', async () => {
+		const w = workspace(
+			'# Diagrams\n\n```tikz\n%% axes\n\\draw (0,0) edge[-->] (1,1);\n```\n\n```tikz\n%% axes\n\\draw (2,2) circle (1);\n```\n',
+		);
+		await w.render('(1,1)');
+		await w.render('circle');
+
+		w.run('finalize-note', '# Diagrams');
+		await vi.waitFor(() =>
+			expect(lastNotice()).toBe(
+				'Finalized 1 of 2. Left 1 as written: the source cannot be kept in a comment there.',
+			),
+		);
+		expect(w.created).toHaveLength(1);
+		const spans = findTikzBlocks(w.vault.get('folder/note.md') ?? '');
+		expect(spans.map((s) => [s.finalized, s.source.includes('circle')])).toEqual([
+			[false, false],
+			[true, true],
+		]);
+	});
+
 	it('Finalize puts each attachment above its own diagram, and leaves an unrendered one alone', async () => {
 		// Attachments used to be paired with blocks by position among the RENDERED ones: with the
 		// first diagram unrendered, the second one's picture was embedded above the first.

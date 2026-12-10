@@ -3,6 +3,7 @@ import { MarkdownView, Notice, type App, type Editor, type Plugin } from 'obsidi
 import {
 	findTikzBlockAt,
 	findTikzBlocks,
+	canFinalize,
 	finalizeBlock,
 	unfinalizeBlock,
 	type TikzBlockSpan,
@@ -206,6 +207,8 @@ async function finalizeNote(app: App, file: TFile, deps: CommandDeps): Promise<v
 	const notice = new Notice(`Finalizing ${spans.length} diagram(s)…`, 0);
 	/** `index` is the block's place among `spans`: which block the attachment was rendered from. */
 	const written: { index: number; source: string; name: string }[] = [];
+	/** Blocks finalize will not take, left as they are before anything is written for them. */
+	let refused = 0;
 
 	// Read once for the whole note: every diagram picks its faces out of the same rules.
 	const fontCss = deps.fontCss();
@@ -213,6 +216,10 @@ async function finalizeNote(app: App, file: TFile, deps: CommandDeps): Promise<v
 		for (let index = 0; index < spans.length; index++) {
 			const span = spans[index];
 			if (!span) continue;
+			if (!canFinalize(text, span)) {
+				refused++;
+				continue;
+			}
 			const rendered = await deps.markupFor(span.source, file.path);
 			if (rendered === null) continue;
 
@@ -257,11 +264,16 @@ async function finalizeNote(app: App, file: TFile, deps: CommandDeps): Promise<v
 		}
 
 		notice.hide();
-		new Notice(
+		const said = [
 			finalized === spans.length
 				? `Finalized ${finalized} diagram(s).`
-				: `Finalized ${finalized} of ${spans.length}; the rest have not been rendered yet.`,
-		);
+				: finalized + refused === spans.length
+					? `Finalized ${finalized} of ${spans.length}.`
+					: `Finalized ${finalized} of ${spans.length}; the rest have not been rendered yet.`,
+		];
+		if (refused > 0)
+			said.push(`Left ${refused} as written: the source cannot be kept in a comment there.`);
+		new Notice(said.join(' '));
 	} catch (error) {
 		notice.hide();
 		new Notice(`Finalize failed: ${String(error)}`);
