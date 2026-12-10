@@ -50,8 +50,9 @@ export const PIPELINE_REVISION = 2;
  * test/output-revision.test.ts holds it to the golden corpus: a fixture whose recorded output
  * changes fails it until this moves and test/fixtures/golden/REVISION.json is recorded again. The
  * corpus is 37 diagrams, so a change the CHANGELOG announces as changing what diagrams draw moves
- * it too, by hand, whether or not a fixture shows it — a newly bundled package, say, changes every
- * diagram that was drawn without it. Any new string will do; the sha256 of the worker that first
+ * it too, by hand, whether or not a fixture shows it. Not a newly bundled package, which changes
+ * only the diagrams drawn without it: cache/drawn-without.ts draws those again, and nobody's other
+ * diagrams (internal/DECISIONS.md D46). Any new string will do; the sha256 of the worker that first
  * draws the new way is the convention.
  */
 export const OUTPUT_REVISION = '5e861510239768c57ca2965eb2329bd2bafc1370df4821cd8d3b7088ce60efde';

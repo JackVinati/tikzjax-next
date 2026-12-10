@@ -379,8 +379,8 @@ for the installed build):
 come with TeX Live 2026 in 0.3.0.
 
 Loaded before your block starts: the `standalone` class, `tikz` (with `pgf`) and `xcolor`. Besides
-those, there are 42 packages (counting the ones the others load), 84 TikZ libraries and 16 pgfplots
-libraries, from 247 TeX files. The lists below are taken from the build itself, and a test keeps
+those, there are 44 packages (counting the ones the others load), 84 TikZ libraries and 16 pgfplots
+libraries, from 249 TeX files. The lists below are taken from the build itself, and a test keeps
 them in step with it.
 
 **Packages**, for `\usepackage` or `%!tikz packages=`, including the ones the others load:
@@ -752,4 +752,5 @@ possible. Glenn Rice maintains the forks this engine is built from. artisticat1 
 Obsidian plugin. Basil K. Malyshev made the BaKoMa fonts every diagram is drawn in. RepentStar
 contributed the Unicode label bridge, which draws labels in Chinese, Greek, Cyrillic and the other
 scripts the engine has no fonts for, in
-[pull request #2](https://github.com/JackVinati/tikzjax-next/pull/2).
+[pull request #2](https://github.com/JackVinati/tikzjax-next/pull/2). zCri added the `xargs` and
+`verbatim` packages, in [pull request #24](https://github.com/JackVinati/tikzjax-next/pull/24).

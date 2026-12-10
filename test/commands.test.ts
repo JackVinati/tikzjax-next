@@ -164,6 +164,19 @@ describe('renderedMarkup', () => {
 		expect(svg.getAttribute('viewBox')).toBe('-72 -72 100 50');
 	});
 
+	it('hands out nothing for a diagram another engine drew without a file, which a block would draw again', async () => {
+		const { deps, seen, l1 } = processorDeps();
+		const note = '```tikz\n\\draw (0,0);\n```\n';
+		const span = only(findTikzBlocks(note));
+		const key = await processedKey(deps, seen, readingView(note, span), 'note.md');
+		const without = { warn: "TeX reported: LaTeX Error: File `xargs.sty' not found." };
+
+		l1.set(key, artifact({ ...without, engineId: 'another-engine' }));
+		await expect(renderedMarkup(span.source, 'note.md', deps)).resolves.toBeNull();
+		l1.set(key, artifact({ ...without, engineId: deps.host.id }));
+		await expect(renderedMarkup(span.source, 'note.md', deps)).resolves.not.toBeNull();
+	});
+
 	it('gives two takes of the same diagram different ids, so two copies on one page cannot collide', async () => {
 		const { deps, seen, l1 } = processorDeps();
 		const note = '```tikz\n\\draw (0,0);\n```\n';

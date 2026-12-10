@@ -30,6 +30,7 @@ import {
 } from './mount';
 import type { DiagramCache } from '../cache';
 import { withCurrentGlyphs } from '../cache/legacy-glyphs';
+import { drawnWithoutAFile } from '../cache/drawn-without';
 import type { RenderQueue } from '../queue/queue';
 import { isQueueError } from '../queue/queue';
 import { parseSvg, serializeSvg } from '../svg/serialize';
@@ -422,13 +423,18 @@ export class TikzBlock extends MarkdownRenderChild {
 		}
 
 		const hot = this.spec.options.nocache ? undefined : this.deps.cache.peek(this.spec.key);
-		if (hot) {
+		if (hot && !this.drawnWithout(hot)) {
 			this.artifact = withCurrentBounds(withCurrentGlyphs(hot));
 			this.origin = { tier: 'l1' };
 			this.dispatch({ type: 'l1Hit' });
 			return;
 		}
 		this.dispatch({ type: 'l1Miss' });
+	}
+
+	/** Drawn by another engine without a file it did not find, so drawn again rather than shown (D46). */
+	private drawnWithout(artifact: Artifact): boolean {
+		return drawnWithoutAFile(artifact, this.deps.host.id);
 	}
 
 	private async lookup(): Promise<void> {
@@ -445,7 +451,7 @@ export class TikzBlock extends MarkdownRenderChild {
 		}
 		if (this.state.phase === 'DISPOSED') return;
 
-		if (found) {
+		if (found && !this.drawnWithout(found.artifact)) {
 			// The previous plugin's characters, at the codes this plugin's faces draw them at (D44). A
 			// record read from its cache now goes through the pipeline with them moved, and is stored
 			// after it; one an earlier release imported and stored as it was is repaired in the cache

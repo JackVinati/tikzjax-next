@@ -1734,3 +1734,40 @@ describe("a diagram taken from the previous plugin's cache", () => {
 		expect(put).not.toHaveBeenCalled();
 	});
 });
+
+describe('a cached diagram another engine drew without a file it did not find', () => {
+	/** Another engine than the one that drew the diagrams in the cache, which may have the file. */
+	const newer: TexHost = { ...host, id: 'newer-engine' };
+	const without: Artifact = {
+		...artifact(SVG),
+		warn: "TeX reported: LaTeX Error: File `xargs.sty' not found.",
+	};
+
+	it('is compiled again rather than shown', async () => {
+		const submit = vi.fn(() => Promise.reject(new TexError('engine-unavailable', [])));
+		const queue = { submit, release: () => undefined } as unknown as BlockDeps['queue'];
+		const el = container();
+		const child = new TikzBlock(el, spec(), deps({ cache: fakeCache(without), host: newer, queue }));
+		child.onload();
+		await child.settled;
+
+		expect(submit).toHaveBeenCalledTimes(1);
+	});
+
+	it('is shown as it is when this engine drew it, or when it drew with another error', async () => {
+		for (const [stored, engine] of [
+			[{ ...without, engineId: 'newer-engine' }, newer],
+			[{ ...without, warn: 'TeX reported: Undefined control sequence.' }, newer],
+		] as const) {
+			const submit = vi.fn(() => Promise.reject(new TexError('engine-unavailable', [])));
+			const queue = { submit, release: () => undefined } as unknown as BlockDeps['queue'];
+			const el = container();
+			const child = new TikzBlock(el, spec(), deps({ cache: fakeCache(stored), host: engine, queue }));
+			child.onload();
+			await child.settled;
+
+			expect(submit).not.toHaveBeenCalled();
+			expect(el.querySelector('svg')).not.toBeNull();
+		}
+	});
+});

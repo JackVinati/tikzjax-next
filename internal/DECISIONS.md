@@ -1148,7 +1148,8 @@ that failed shows the fix at once, with or without a bump. What is cached is eve
 including one it drew after recovering from an error, with TeX's message on it: a diagram that
 loads a package the engine lacks is drawn without it (D19) and that drawing is cached. A release
 that bundles the package changes what that diagram draws, which is exactly the case the corpus does
-not see and the bump by hand is for.
+not see and the bump by hand is for. (Not since D46: those diagrams are drawn again by themselves, and
+a bump would have recompiled everyone's others with them.)
 
 ENGINE_ID itself is unchanged in meaning: it is the build, stored with each artifact, shown in the
 diagnostics, announced by the worker (`verify:worker`), and the engine `src/source/native-unicode.ts`
@@ -4435,6 +4436,40 @@ it is: Obsidian reads a plugin's styles.css after its onload, so a diagram measu
 after enabling the plugin with a note open, would be measured before its faces exist; the core
 faces had the same gap before, and a fix that waited for the faces by name could, on an engine
 that names them differently, keep every diagram from being measured at all.
+
+---
+
+## D46 — xargs and verbatim, and diagrams drawn without a package the engine has since gained
+
+**Date of record: 2026-12-10.** zCri's pull requests #6 and #24 add two packages to the engine's
+files, `xargs`, which `stanli` defines its commands with, and `verbatim`. Neither is in the closure the
+collector records (collect-tex-files.sh), so both are named by hand in tex-files.extra.json, as
+pgfplotstable is. `xargs` needs `xkeyval`, which standalone already loads into the format.
+
+The files come out of the build, not from the pull request. Built again from the same TeX Live
+packages (2023.20240207-1), `tex.wasm` and `core.dump` are byte for byte the ones in the repository,
+and the files TeX reads gain those two: xargs 1.1 of 2008, the same text as the pull request's, and
+verbatim 1.5v of 2023, where the pull request had 1.5m of 2000. The fixture the pull request brought,
+which loads both, records the same output with either. The change to the build script, a project path
+with a space in it, is the pull request's own.
+
+A package the engine does not have does not stop a diagram: it is drawn without it, with
+"LaTeX Error: File `xargs.sty' not found" under it, and stored (D19). `OUTPUT_REVISION` does not
+move for a package more, because every diagram that drew right draws the same, so such a diagram
+would have gone on being shown from the cache as it was, the error with it. D20's rule for a new
+package was to move `OUTPUT_REVISION` by hand, which compiles every cached diagram of every user again
+for the few that lacked it; this release does not.
+
+Instead, a diagram another engine drew without a file it did not find is compiled again the next time
+it is shown (`src/cache/drawn-without.ts`), and the commands that take a diagram out of the note
+(`renderedMarkup`) say it has not been rendered yet rather than hand out, or write into the vault, the
+one without the package. Any missing file, not only one this engine has: TeX's errors come one at a
+time and only the first is stored, so a diagram that lacked both `inputenc` and `xargs` names
+`inputenc`. A reviewer found that, with the gap in the commands, in the first form of this, which
+read the file named and asked whether this engine had it. The diagrams concerned are few, each is
+compiled once for each new engine, and never one this engine drew, whatever its error, or every mount
+would compile it. An error card was never stored, so a block that failed outright is compiled again
+without this.
 
 ---
 
