@@ -172,6 +172,8 @@ export const STRINGS = {
 	copyLog: 'Copy log',
 	showLog: 'Show log',
 	hideLog: 'Hide log',
+	/** Live Preview, under the attachment of a finalized diagram. */
+	keptSource: (attachment: string) => `TikZ source of ${attachment}`,
 
 	logCopied: 'TeX log copied to the clipboard.',
 	logCopyFailed: 'Could not copy the log.',

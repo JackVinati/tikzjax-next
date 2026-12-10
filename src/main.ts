@@ -266,6 +266,7 @@ export default class TikzjaxNextPlugin extends Plugin {
 			// Every face is in styles.css, which the main window has as a stylesheet (platform/fonts.ts).
 			fontCss: () => documentFontCss(this.app.workspace.containerEl.doc),
 			openDebugView: () => this.openDebugView(),
+			blocksChanged: () => this.rerenderOpenViews(),
 		});
 
 		// A preamble file changing must invalidate exactly the diagrams built from it. This is the

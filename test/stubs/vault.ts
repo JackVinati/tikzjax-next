@@ -11,14 +11,17 @@ import { TFile } from './obsidian';
  */
 export function fakeApp(
 	files: Record<string, string> = {},
-): App & { files: Map<string, string>; reads: string[] } {
+): App & { files: Map<string, string>; reads: string[]; edited: () => void } {
 	const contents = new Map(Object.entries(files));
 	const reads: string[] = [];
+	const watching = new Map<object, () => void>();
 	const fileAt = (path: string): TFile | null => (contents.has(path) ? new TFile(path) : null);
 
 	return {
 		files: contents,
 		reads,
+		/** Tell whoever watches `editor-change` that a note was edited. */
+		edited: () => [...watching.values()].forEach((fn) => fn()),
 		vault: {
 			getAbstractFileByPath: (path: string) => fileAt(path),
 			cachedRead: (file: TFile) => {
@@ -37,6 +40,12 @@ export function fakeApp(
 			get containerEl() {
 				return document.body;
 			},
+			on: (_name: string, fn: () => void) => {
+				const ref = {};
+				watching.set(ref, fn);
+				return ref;
+			},
+			offref: (ref: object) => void watching.delete(ref),
 		},
-	} as unknown as App & { files: Map<string, string>; reads: string[] };
+	} as unknown as App & { files: Map<string, string>; reads: string[]; edited: () => void };
 }

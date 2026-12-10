@@ -21,6 +21,9 @@ Windows line endings. No other diagram is.
   text. Such a diagram's source is now kept in an HTML comment, `<!-- … -->`, and a note finalized
   before is repaired by un-finalizing and finalizing it again. A diagram whose TeX has both `%%` and
   `-->` is left as it is, and a fence that is never closed no longer stops Finalize for the whole note.
+- A finalized diagram no longer shows twice in Live Preview, as its attachment and drawn again from
+  the source under it. A line says whose source it is, and nothing is compiled. The diagram is drawn
+  again when the comment around its source goes, or its attachment does.
 - A preamble file saved with Windows line endings is read as any other. expl3 code in one could fail
   with "Argument of \… has an extra }", or add spaces. Diagrams that use such a file are compiled
   once more.

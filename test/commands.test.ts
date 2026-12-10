@@ -216,6 +216,7 @@ function workspace(
 	const file = new TFile('folder/note.md');
 	const vault = new Map<string, string>([[file.path, note]]);
 	const created: string[] = [];
+	const rebuilt: string[] = [];
 	const app = {
 		...deps.app,
 		workspace: { getActiveViewOfType: () => ({ file }) },
@@ -252,6 +253,7 @@ function workspace(
 		warmNote,
 		fontCss: () => '',
 		openDebugView: () => Promise.resolve(),
+		blocksChanged: (changed) => void rebuilt.push(changed.path),
 	});
 
 	/** Render the block whose body contains `marker`, as a view would have: through the processor. */
@@ -290,7 +292,7 @@ function workspace(
 		void command.callback();
 	};
 
-	return { vault, created, file, render, renderAs, run, call };
+	return { vault, created, rebuilt, file, render, renderAs, run, call };
 }
 
 const lastNotice = (): string => String(shownNotices[shownNotices.length - 1]?.message ?? '');
@@ -342,6 +344,8 @@ describe('the commands at the cursor', () => {
 		w.run('finalize-note', '# Diagrams');
 		await vi.waitFor(() => expect(lastNotice()).toBe('Finalized 2 diagram(s).'));
 		expect(findTikzBlocks(w.vault.get('folder/note.md') ?? '').every((s) => s.finalized)).toBe(true);
+		// Live Preview would keep the widgets it has, the diagrams in them.
+		expect(w.rebuilt).toEqual(['folder/note.md']);
 	});
 
 	it('Finalize leaves a diagram whose TeX no comment can hold, says so, and writes nothing for it', async () => {

@@ -548,6 +548,16 @@ function scan(noteText: string): ScannedBlock[] {
 	return blocks;
 }
 
+/**
+ * The file a finalized region embeds, `region` being exactly that region's lines: what stands between
+ * `![[` and `]]` less a size, an alias or a heading. Null when the lines are anything else.
+ */
+export function embedOver(region: string): string | null {
+	const [span, ...more] = findTikzBlocks(region);
+	if (!span?.finalized || more.length > 0 || span.start !== 0 || span.end !== region.length) return null;
+	return /!\[\[([^\]|#]+)/.exec(region)?.[1]?.trim() ?? null;
+}
+
 interface FinalizedMatch {
 	span: TikzBlockSpan;
 	nextLine: number;

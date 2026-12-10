@@ -210,6 +210,12 @@ The fonts are converted from the BaKoMa Fonts Collection, whose licence follows.
 	padding: 1em;
 }
 
+/* Where Live Preview would draw the source of a finalized diagram again, under its attachment. */
+.tikzjax-kept {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
 /* --- errors and warnings -------------------------------------------------------------------- */
 
 /*

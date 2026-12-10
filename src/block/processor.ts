@@ -11,6 +11,8 @@ import { TikzBlock, type BlockDeps, type BlockOutcome, type TexJobSpec } from '.
 import type { Making } from './edits';
 import { standaloneMarkup } from './mount';
 import { asProcessorSource, asReadingView } from '../note/finalize';
+import { linesOf } from '../note/lines';
+import { attachmentOver, KeptSource } from './kept-source';
 import type { QueueTimers, RenderQueue } from '../queue/queue';
 import type { DiagramCache } from '../cache';
 import { drawnWithoutAFile } from '../cache/drawn-without';
@@ -138,7 +140,15 @@ export function createProcessor(deps: ProcessorDeps) {
 	 */
 	let made = 0;
 
-	return (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<void> => {
+	const process = (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<void> => {
+		const draw = (): Promise<void> => drawBlock(source, el, ctx);
+		const attachment = attachmentOver(deps.app, el, ctx);
+		if (!attachment) return draw();
+		ctx.addChild(new KeptSource(el, ctx, attachment, { app: deps.app, timers: deps.timers, draw }));
+		return Promise.resolve();
+	};
+
+	const drawBlock = (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<void> => {
 		// printToPdf builds its `.print` container and puts the note in it before it runs any
 		// processor (read in the 1.14.4 bundle), so this finds it.
 		const print = el.closest('.print');
@@ -173,6 +183,8 @@ export function createProcessor(deps: ProcessorDeps) {
 		}
 		return attach(prepared, el, ctx, deps, deadline, editing, order);
 	};
+
+	return process;
 }
 
 /**
@@ -205,19 +217,6 @@ function readingViewSource(source: string, el: HTMLElement, ctx: MarkdownPostPro
 	const lines = linesOf(section.text, section.lineStart, section.lineEnd);
 	if (lines.length < 2 || lines.slice(1, -1).join('\n') !== source) return source;
 	return asReadingView(lines[0] ?? '', source) ?? source;
-}
-
-/** Lines `from` to `to` of `text`, both included; fewer when the text ends first. */
-function linesOf(text: string, from: number, to: number): string[] {
-	const lines: string[] = [];
-	let start = 0;
-	for (let line = 0; line <= to; line++) {
-		const end = text.indexOf('\n', start);
-		if (line >= from) lines.push(text.slice(start, end === -1 ? text.length : end));
-		if (end === -1) break;
-		start = end + 1;
-	}
-	return lines;
 }
 
 function attach(

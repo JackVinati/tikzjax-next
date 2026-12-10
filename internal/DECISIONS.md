@@ -4546,8 +4546,8 @@ an HTML comment below it, where a `%%` ends the item.
 The question in `finalize.ts`'s header since 0.1.0, whether a region right under a line of text would be
 taken into the paragraph, is answered: it is not, in either form.
 
-**Seen, and left.** Live Preview draws the fence in a `%%` comment, under the embed that replaces it, so
-while editing a finalized diagram shows twice. It does not draw one in an HTML comment.
+**Seen here too.** Live Preview draws the fence in a `%%` comment, under the embed that replaces it, so
+while editing a finalized diagram showed twice. It does not draw one in an HTML comment. D49.
 
 **Line endings.** Obsidian hands a code-block processor LF in both views, from a CRLF note too, and
 `normalize.ts` would see to it anyway, so the CRLF question of `TODO.md` §2 was only ever the fixtures'.
@@ -4557,6 +4557,33 @@ a space is nothing. In expl3 code they are not: a function with its body on line
 "Argument of \my_word:n has an extra }". `resolve.ts` makes every file LF as it reads it, before the
 digest, so the diagrams under a CRLF preamble compile once more, and a vault checked out with either
 ending shares its keys.
+
+---
+
+## D49 — One line for a finalized diagram's source in Live Preview
+
+**Date of record: 2026-12-10.** Checked in Obsidian 1.15.1. Live Preview hands the processor the fence in
+a `%%` comment as any other, so a finalized diagram showed as its attachment and again as drawn, and
+compiled on every device the note was edited on, which Finalize is there to spare.
+
+The processor asks, for each block, whether the lines around its fence are a finalized region whose
+attachment is in the vault, and then puts one faint line there, "TikZ source of a.svg", and no block
+(`src/block/kept-source.ts`). Nothing at all would have left a click with nowhere to land, two `%%` one
+under the other. With the attachment gone the source is all there is, and it is drawn.
+
+The risk is the other way: a line where a diagram belongs. Live Preview keeps a block's widget while the
+text between the fences is the same, whatever becomes of the lines around it, so deleting the comment by
+hand makes nothing again. The line watches `editor-change`, looks at its section 300 ms after the last
+one, and has the block drawn in its place once it is not finalized. A context that no longer knows its
+section says nothing, and the line stays. Finalize and Un-finalize have the views make their blocks
+again, as a preamble edit does.
+
+What is left: wrapping a fence by hand, or undoing the deletion of a comment, shows the diagram twice as
+before until the note is opened again. A drawn block does not watch its surroundings, because every block
+of every note would, on every keystroke, for that.
+
+Writing `<!-- -->` for every block would have ended the double drawing too, with the whole TeX in grey
+under each diagram, for new regions only, and unread by 0.2.x.
 
 ---
 

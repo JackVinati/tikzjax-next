@@ -32,6 +32,8 @@ export interface CommandDeps {
 	warmNote(file: TFile, signal: AbortSignal): Promise<{ ok: number; failed: number }>;
 	fontCss(): string;
 	openDebugView(): Promise<void>;
+	/** Have the open notes make their blocks again, once they show the text just written. */
+	blocksChanged(file: TFile): void;
 }
 
 /** Ink and paper for an exported file: always black on white, whatever the app theme is. */
@@ -124,6 +126,7 @@ export function registerCommands(plugin: Plugin, deps: CommandDeps): void {
 					for (const span of spans.reverse()) out = unfinalizeBlock(out, span);
 					return out;
 				});
+				if (count) deps.blocksChanged(file);
 				new Notice(count ? `Restored ${count} diagram source(s).` : 'Nothing to un-finalize here.');
 			})();
 		},
@@ -263,6 +266,7 @@ async function finalizeNote(app: App, file: TFile, deps: CommandDeps): Promise<v
 			});
 		}
 
+		if (finalized > 0) deps.blocksChanged(file);
 		notice.hide();
 		const said = [
 			finalized === spans.length
