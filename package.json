@@ -72,6 +72,9 @@
     "eslint-plugin-obsidianmd": {
       "obsidian": "$obsidian",
       "@eslint/js": "$@eslint/js"
+    },
+    "eslint-plugin-n": {
+      "minimatch": "^11.0.8"
     }
   }
 }
