@@ -30,7 +30,7 @@ import {
 } from './mount';
 import type { DiagramCache } from '../cache';
 import { withCurrentGlyphs } from '../cache/legacy-glyphs';
-import { drawnWithoutAFile } from '../cache/drawn-without';
+import { drawnWithError } from '../cache/drawn-with-error';
 import type { RenderQueue } from '../queue/queue';
 import { isQueueError } from '../queue/queue';
 import { parseSvg, serializeSvg } from '../svg/serialize';
@@ -432,9 +432,9 @@ export class TikzBlock extends MarkdownRenderChild {
 		this.dispatch({ type: 'l1Miss' });
 	}
 
-	/** Drawn by another engine without a file it did not find, so drawn again rather than shown (D46). */
+	/** Drawn by another engine after an error of TeX's, so drawn again rather than shown (D46, D47). */
 	private drawnWithout(artifact: Artifact): boolean {
-		return drawnWithoutAFile(artifact, this.deps.host.id);
+		return drawnWithError(artifact, this.deps.host.id);
 	}
 
 	private async lookup(): Promise<void> {

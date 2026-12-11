@@ -6,6 +6,7 @@ import {
 	PACKAGE_REVISIONS,
 	packageRevisions,
 	PIPELINE_REVISION,
+	redrawn,
 	usesUnicodeBridge,
 } from '../src/cache/key';
 import { legacyKey, md5Hex } from '../src/cache/legacy-key';
@@ -278,6 +279,47 @@ describe('deriveKey', () => {
 		expect(deriveKey({ ...INPUTS, outputRevision: OUTPUT_REVISION, normalizedSource: bridged })).toBe(
 			'd53a1227d8585535c59ea031957854cf',
 		);
+	});
+
+	/**
+	 * Each draws differently with TeX Live 2026, seen by drawing it with both engines (D47), and each
+	 * would go on being shown as 0.2.x cached it.
+	 */
+	it.each([
+		['aligned', String.raw`$\begin{aligned} a \\ b \\[2pt] \end{aligned}$`],
+		['aligned', String.raw`\begin{gather*} a \\ \end{gather*}`],
+		['arrow', String.raw`$A \dots \xrightarrow{a} B$`],
+		['cell', String.raw`\begin{tabular}{p{2cm}} \begin{itemize}\item a\end{itemize} \end{tabular}`],
+		['e5', String.raw`\draw plot[domain=0:400] ({\x/100},{2e-5*\x*\x});`],
+		['fit', String.raw`\pgfplotstablecreatecol[linear regression]{fit}{\t}`],
+		['layers', String.raw`\begin{axis}[set layers, axis on top]\end{axis}`],
+		['shadow', String.raw`\node[drop shadow={shadow xshift={max(1mm,2mm)}}]{a};`],
+		['svgpath', String.raw`\usetikzlibrary{svg.path}`],
+		['text', String.raw`\node {\={\i} m\textsuperscript{2}};`],
+		['xor', String.raw`\node[xnor gate US, inputs=nnn] {};`],
+	])('moves the key of a block with what 0.3.0 draws differently: %s', (name, normalizedSource) => {
+		const now = { ...PLAIN, outputRevision: OUTPUT_REVISION, normalizedSource };
+		expect(redrawn(now)).toBe(`redrawn ${name}`);
+		expect(deriveKey(now)).not.toBe(deriveKey({ ...now, normalizedSource: `${normalizedSource}%` }));
+		expect(packageRevisions(now)).toBeNull();
+	});
+
+	it('reads the libraries asked for by directive too, and leaves what draws the same alone', () => {
+		expect(redrawn(withBaked({ libraries: 'calc,svg.path' }))).toBe('redrawn svgpath');
+		for (const source of [
+			String.raw`$\begin{aligned} a \\ b \end{aligned}$`,
+			String.raw`\draw (0,0) -- (1e-3,2) node {$\mathbb{R}\par$};`,
+			String.raw`\node[drop shadow={shadow xshift=2pt}, and gate US]{a};`,
+			String.raw`\begin{tabular}{lr} a & b \end{tabular}`,
+		])
+			expect(redrawn({ ...PLAIN, normalizedSource: source }), source).toBeNull();
+	});
+
+	it('is quick on a very long source', () => {
+		const long = String.raw`\mathbb{R} p{2cm} \\ [x \begin{aligned} 1e- svg shadow `.repeat(20_000);
+		const started = performance.now();
+		redrawn({ ...PLAIN, normalizedSource: long });
+		expect(performance.now() - started).toBeLessThan(500);
 	});
 
 	it('finds a package wherever a block can ask for it', () => {

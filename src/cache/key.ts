@@ -52,7 +52,7 @@ export const PIPELINE_REVISION = 2;
  * changes fails it until this moves and test/fixtures/golden/REVISION.json is recorded again. The
  * corpus is 37 diagrams, so a change the CHANGELOG announces as changing what diagrams draw moves
  * it too, by hand, whether or not a fixture shows it. Not a newly bundled package, which changes
- * only the diagrams drawn without it: cache/drawn-without.ts draws those again, and nobody's other
+ * only the diagrams drawn without it: cache/drawn-with-error.ts draws those again, and nobody's other
  * diagrams (internal/DECISIONS.md D46). Any new string will do; the sha256 of the worker that first
  * draws the new way is the convention.
  */
@@ -62,10 +62,10 @@ export const OUTPUT_REVISION = '5e861510239768c57ca2965eb2329bd2bafc1370df4821cd
  * The packages whose drawings a release changed, and the version that draws them now. A block that
  * names one has a field for it in its key, and no other block has (internal/DECISIONS.md D47).
  *
- * 0.3.0 moved every TeX package by three years, and of the 4,031 examples of their manuals that drew
- * before it, the ones that draw differently are circuitikz's, chemfig's and siunitx's: a diagram of
- * pgf, pgfplots, tikz-cd or forest comes out the same SVG. Moving OUTPUT_REVISION would have compiled
- * every cached diagram again, on every phone, for the few that name one of these three.
+ * 0.3.0 moved every TeX package by three years, and nearly all that draws differently for it is
+ * circuitikz's, chemfig's, siunitx's or mathtools'. Moving OUTPUT_REVISION would have compiled every
+ * cached diagram again, on every phone, for the few that name one of these four. What changed in the
+ * others is in REDRAWN, below.
  *
  * When a package's drawings change, put its new version here, or add it; when the engine's own
  * change, or too much does to name, move OUTPUT_REVISION. test/output-revision.test.ts accepts either
@@ -74,27 +74,79 @@ export const OUTPUT_REVISION = '5e861510239768c57ca2965eb2329bd2bafc1370df4821cd
 export const PACKAGE_REVISIONS: Readonly<Record<string, string>> = {
 	chemfig: '1.84',
 	circuitikz: '1.8.7',
+	mathtools: '1.32',
 	siunitx: '3.6.8',
 };
 
 /**
- * The entries of PACKAGE_REVISIONS the block names anywhere TeX reads: its source, its preamble, the
- * packages asked for by directive, and their options, since circuitikz's `siunitx` loads siunitx. A
- * name in a comment counts too, which costs a compile and nothing else. Null when it names none, and then the key is the one 0.2.x derived.
+ * What else 0.3.0 draws differently, by what a block has written in it to see it: a few things in
+ * packages too common to move whole, and most of them drawn wrong before (D47). Each is in the key of
+ * the blocks it matches, under its name, so that a name added later moves nobody else's.
+ *
+ * The patterns only have to find every such block, not only such blocks: one too many costs it a
+ * compile. A block has to match all of a name's, and none of them may look back from everywhere in a
+ * long source, since each block's key is made as its note opens.
  */
-export function packageRevisions({ normalizedSource, baked }: KeyInputs): string | null {
-	const text = [
+const REDRAWN: Readonly<Record<string, readonly RegExp[]>> = {
+	// amsmath 2.18 counts the empty line after a last \\ in these.
+	aligned: [
+		/\\\\(?:\s*\[[^\]]{0,40}\])?\s*\\end\s*\{(?:x?x?align(?:ed|at|edat)?|flalign|gather(?:ed)?|multline)\*?\}/,
+	],
+	// amsmath spaces dots before an arrow.
+	arrow: [/\\dots[a-z]?\s*\\x(?:left|right)arrow/],
+	// LaTeX and array no longer end a cell of a given width with an empty line.
+	cell: [
+		/\\begin\s*\{(?:tabular|array)/,
+		/[pmb]\s*\{/,
+		/\\(?:par\b|begin\s*\{(?:center|flushleft|flushright|itemize|enumerate|description)\})/,
+	],
+	// pgf read a number this small as 0.
+	e5: [/\d\.?[eE]-0*5(?!\d)/],
+	// pgfplots fits a line through a column with gaps in it.
+	fit: [/linear regression/],
+	// pgfplots draws the layers of an axis in another order.
+	layers: [/set layers/],
+	// TikZ took a shadow's offset for a length as written, not as worked out.
+	shadow: [/shadow\s+[xy]shift\s*=\s*\{?\s*[a-z(]/],
+	// pgf read what follows a `z` as if the path went on from its end.
+	svgpath: [/svg\.path/],
+	// LaTeX sets these smaller in a script, and puts an accent on a dotless i.
+	text: [/\\text(?:super|sub)script|\\=\s*\{?\s*[ij]/],
+	// pgf drew two inputs, however many there were.
+	xor: [/xn?or gate/],
+};
+
+/** Everything TeX reads of a block: its source, its preamble, and what its directives load. */
+function texOf({ normalizedSource, baked }: KeyInputs): string {
+	return [
 		normalizedSource,
 		baked.preamble,
+		baked.libraries,
 		...Object.keys(baked.packages),
+		// circuitikz's option `siunitx` loads siunitx.
 		...Object.values(baked.packages),
 	].join('\n');
+}
+
+/**
+ * The entries of PACKAGE_REVISIONS the block names anywhere TeX reads, in a comment too. Null when it
+ * names none.
+ */
+export function packageRevisions(i: KeyInputs): string | null {
+	const text = texOf(i);
 	const named = Object.keys(PACKAGE_REVISIONS)
 		.sort()
 		.filter((name) => text.includes(name));
 	return named.length
 		? `packages ${named.map((n) => `${n} ${PACKAGE_REVISIONS[n] ?? ''}`).join(', ')}`
 		: null;
+}
+
+/** The entries of REDRAWN the block has written in it. Null when it has none. */
+export function redrawn(i: KeyInputs): string | null {
+	const text = texOf(i);
+	const found = Object.keys(REDRAWN).filter((name) => REDRAWN[name]?.every((sign) => sign.test(text)));
+	return found.length ? `redrawn ${found.join(', ')}` : null;
 }
 
 /**
@@ -146,6 +198,7 @@ function field(s: string): string {
 
 export function deriveKey(i: KeyInputs): string {
 	const packages = packageRevisions(i);
+	const others = redrawn(i);
 	const payload =
 		field(`s${SCHEMA_VERSION}`) +
 		field(`p${PIPELINE_REVISION}`) +
@@ -155,6 +208,7 @@ export function deriveKey(i: KeyInputs): string {
 		field(i.artifactRevision) +
 		field(stableStringify(i.pipeline)) +
 		(packages ? field(packages) : '') +
+		(others ? field(others) : '') +
 		(usesUnicodeBridge(i) ? field(UNICODE_BRIDGE) : '');
 
 	// 128 bits. Birthday collision at ~2^64 distinct diagrams; a vault holds ~10^4.

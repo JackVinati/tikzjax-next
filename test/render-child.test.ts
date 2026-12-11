@@ -1735,8 +1735,8 @@ describe("a diagram taken from the previous plugin's cache", () => {
 	});
 });
 
-describe('a cached diagram another engine drew without a file it did not find', () => {
-	/** Another engine than the one that drew the diagrams in the cache, which may have the file. */
+describe('a cached diagram another engine drew after an error', () => {
+	/** Another engine than the one that drew the diagrams in the cache, which may not stumble. */
 	const newer: TexHost = { ...host, id: 'newer-engine' };
 	const without: Artifact = {
 		...artifact(SVG),
@@ -1754,10 +1754,10 @@ describe('a cached diagram another engine drew without a file it did not find', 
 		expect(submit).toHaveBeenCalledTimes(1);
 	});
 
-	it('is shown as it is when this engine drew it, or when it drew with another error', async () => {
+	it('is shown as it is when this engine drew it, or when TeX had no part in what is said of it', async () => {
 		for (const [stored, engine] of [
 			[{ ...without, engineId: 'newer-engine' }, newer],
-			[{ ...without, warn: 'TeX reported: Undefined control sequence.' }, newer],
+			[{ ...without, warn: 'Rendered with the svgo step skipped.' }, newer],
 		] as const) {
 			const submit = vi.fn(() => Promise.reject(new TexError('engine-unavailable', [])));
 			const queue = { submit, release: () => undefined } as unknown as BlockDeps['queue'];

@@ -3,6 +3,7 @@
   "packages": {
     "chemfig": "1.84",
     "circuitikz": "1.8.7",
+    "mathtools": "1.32",
     "siunitx": "3.6.8"
   },
   "engine": "817484fad7152be38a241be72eca1925509e13a23c599362ba5b351cbf392a18",
