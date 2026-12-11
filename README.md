@@ -45,9 +45,10 @@ Five of the plugin's test diagrams, as 0.3.0 draws them.
   128 more do now.
 - **`main.js` is 4.8 MB**, where it was 10.4 MB. Obsidian Sync Standard copies files of up to 5 MB, so
   it can now bring the plugin to your other devices.
-- **The engine starts in 60 ms** where 0.2.7's took 81, in headless Chromium on my desktop. TeX itself
-  takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one. Without a JIT, as under
-  iOS Lockdown Mode, a start goes from 89 to 140 ms. I have not measured it on the phone yet.
+- **The engine starts in 60 ms** where 0.2.7's took 81, in headless Chromium on my desktop; without a
+  JIT, as under iOS Lockdown Mode, a start there goes from 89 to 140 ms. On my iPhone, with the JIT, it
+  went from 54 ms to 39, one reading each, on 11 December 2026. TeX itself takes 2 or 3 ms more for a
+  small diagram, and 1 to 8% more for a large one.
 
 After the update, the diagrams that use circuitikz, chemfig, siunitx or mathtools, or one of a few
 things the new packages draw differently, are compiled once more, and the others come from the cache.

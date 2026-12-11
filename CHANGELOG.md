@@ -45,7 +45,7 @@ The others come from the cache as before.
   code. What went is hyphenation patterns for Greek, which nothing in the plugin could use, and the
   rest of TeX's memory is packed in an order that compresses to 60%. The engine starts in 60 ms in
   Chromium on a desktop, where it took 81, and in 140 where it took 89 without a JIT, as under iOS
-  Lockdown Mode.
+  Lockdown Mode. On my iPhone, with the JIT, it starts in 39 ms where it took 54.
 - TeX takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one.
 
 ## 0.2.7 — 2026-12-10
