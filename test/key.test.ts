@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	deriveKey,
+	drawnAnew,
 	OUTPUT_REVISION,
 	PACKAGE_REVISIONS,
 	packageRevisions,
@@ -282,8 +283,9 @@ describe('deriveKey', () => {
 	});
 
 	/**
-	 * Each draws differently with TeX Live 2026, seen by drawing it with both engines (D47), and each
-	 * would go on being shown as 0.2.x cached it.
+	 * Each draws differently with TeX Live 2026 (D47), or since 0.4.0 draws pictures in pictures and
+	 * patterns (D51, D52), seen by drawing it with both engines, and each would go on being shown as an
+	 * earlier version cached it.
 	 */
 	it.each([
 		['aligned', String.raw`$\begin{aligned} a \\ b \\[2pt] \end{aligned}$`],
@@ -297,7 +299,42 @@ describe('deriveKey', () => {
 		['svgpath', String.raw`\usetikzlibrary{svg.path}`],
 		['text', String.raw`\node {\={\i} m\textsuperscript{2}};`],
 		['xor', String.raw`\node[xnor gate US, inputs=nnn] {};`],
-	])('moves the key of a block with what 0.3.0 draws differently: %s', (name, normalizedSource) => {
+		['nested', String.raw`\begin{tikzpicture}\node {\tikz\draw (0,0) -- (1,1);};\end{tikzpicture}`],
+		[
+			'nested, macro',
+			'\\newcommand\\a{\\tikz \\draw (0,0) circle (1);}\n\\begin{tikzpicture}\\node {\\a};\\end{tikzpicture}',
+		],
+		['chem', String.raw`\schemestart A \arrow B \schemestop`],
+		[
+			'nested',
+			String.raw`\tikzpicture \node {\tikzpicture \draw (0,0) -- (1,0); \endtikzpicture}; \endtikzpicture`,
+		],
+		[
+			'macro',
+			String.raw`\newcommand\circled[1]{\tikz \node[circle, draw] {#1};} \circled{a \circled{b}}`,
+		],
+		['matrix', String.raw`\matrix[matrix of nodes, nodes={draw}] {a & b \\ c & d \\};`],
+		['matrix', String.raw`\matrix[matrix of math nodes, nodes={state}] {a & b \\ c & d \\};`],
+		['matrix', String.raw`\matrix {\node[and gate US] {}; & \path (0,0) edge[->] (1,0); \\};`],
+		['cells', String.raw`\begin{tikzcd} |[state]| A \arrow[r] & B \end{tikzcd}`],
+		['forest', String.raw`\begin{forest} for tree={state} [a [b]] \end{forest}`],
+		['forest', String.raw`\begin{forest} [a, circle [b]] \end{forest}`],
+		['cells', String.raw`\begin{tikzcd} |[fill=red]| A \arrow[r] & B \end{tikzcd}`],
+		['chem', String.raw`\charge{90=\|}{O}`],
+		['matrix', String.raw`\node[matrix, draw] {\draw (0,0) -- (1,0); \\};`],
+		['chem', String.raw`\hreac A > B \endhreac`],
+		['plotref', String.raw`\addplot {x}; \label{p1} \node {\ref{p1}};`],
+		['pattern', String.raw`\usepackage{tikz-feynhand} \vertex [blob, pattern=north east lines] (a);`],
+		['errorbars', String.raw`\addplot+[error bars/.cd, y dir=both, y fixed=1] {x};`],
+		['spy', String.raw`\spy [red] on (1,0) in node at (2,0);`],
+		['animation', String.raw`\usetikzlibrary{animations} \draw[arrows=-Latex] (0,0) -- (1,0);`],
+		['blob', String.raw`\vertex [NWblob] (a) at (0,0) {};`],
+		['legend', String.raw`\begin{axis}\addplot {x}; \addlegendentry{a}\end{axis}`],
+		[
+			'pattern',
+			String.raw`\usetikzlibrary{patterns.meta}\fill[pattern={Lines[angle=30]}] (0,0) circle (1);`,
+		],
+	])('moves the key of a block with what a release draws differently: %s', (name, normalizedSource) => {
 		const now = { ...PLAIN, outputRevision: OUTPUT_REVISION, normalizedSource };
 		expect(redrawn(now)).toBe(`redrawn ${name}`);
 		expect(deriveKey(now)).not.toBe(deriveKey({ ...now, normalizedSource: `${normalizedSource}%` }));
@@ -311,15 +348,34 @@ describe('deriveKey', () => {
 			String.raw`\draw (0,0) -- (1e-3,2) node {$\mathbb{R}\par$};`,
 			String.raw`\node[drop shadow={shadow xshift=2pt}, and gate US]{a};`,
 			String.raw`\begin{tabular}{lr} a & b \end{tabular}`,
+			String.raw`\begin{tikzcd} A \arrow[r, "f"] \arrow[d, dashed, "\pi"'] & B \\ C \arrow[r] & D \end{tikzcd}`,
+			String.raw`\begin{forest} [VP [V [saw]] [NP [D [the]] [N [dog]]]] \end{forest}`,
+			String.raw`\tikzset{a/.style={dash pattern=on 2pt off 1pt}} \begin{tikzpicture}\draw[a] (0,0) -- (1,1);\end{tikzpicture}`,
+			String.raw`\begin{axis}\addplot[red] {x^2};\end{axis}`,
+			String.raw`\draw (0,0) node {$\begin{pmatrix} 1 & 0 \end{pmatrix}$};`,
 		])
 			expect(redrawn({ ...PLAIN, normalizedSource: source }), source).toBeNull();
 	});
 
+	/*
+	 * The previous plugin's cache is asked by the source alone, and what it has was drawn with every fault
+	 * a key has moved for since. A block whose key moved is drawn, not looked up there.
+	 */
+	it("says which blocks must not be shown as the previous plugin's cache has them", () => {
+		const source = (normalizedSource: string) => drawnAnew({ ...PLAIN, normalizedSource });
+		expect(source(String.raw`\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}`)).toBe(false);
+		expect(source(String.raw`\schemestart \chemfig{A-B} \schemestop`)).toBe(true);
+		expect(source(String.raw`\usepackage{circuitikz}`)).toBe(true);
+		expect(source(String.raw`\node {开始};`)).toBe(true);
+	});
+
 	it('is quick on a very long source', () => {
-		const long = String.raw`\mathbb{R} p{2cm} \\ [x \begin{aligned} 1e- svg shadow `.repeat(20_000);
-		const started = performance.now();
-		redrawn({ ...PLAIN, normalizedSource: long });
-		expect(performance.now() - started).toBeLessThan(500);
+		const long = String.raw`\mathbb{R} p{2cm} \\ [x \begin{aligned} 1e- svg shadow \matrix \begin{ pattern `;
+		for (const source of [long.repeat(20_000), `\\tikz ${long.repeat(20_000)}`]) {
+			const started = performance.now();
+			redrawn({ ...PLAIN, normalizedSource: source });
+			expect(performance.now() - started).toBeLessThan(500);
+		}
 	});
 
 	it('finds a package wherever a block can ask for it', () => {

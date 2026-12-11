@@ -1,0 +1,193 @@
+% What the engine's pgf driver does differently from web2js's pgfsys-ximera.def.
+%
+% build-engine.sh puts this file in place of that one's \endinput, so it is read into the format after
+% it, and after pgf's own pgfsys-common-svg.def, which web2js's reads first. See internal/DECISIONS.md
+% D51 for pictures in pictures and D52 for patterns.
+
+% ---------------------------------------------------------------------------------------------------
+% A picture inside a picture: in the text of a node, or a cell of a matrix.
+%
+% TikZ sets a node's text with pgf's box mode on, in which a colour is written for fills alone, and
+% the driver puts the text in a <g stroke="none">, since an SVG text with a stroke is drawn fat. A
+% picture in that text began as any other, so none of its lines had a colour and none was drawn: the
+% bonds of every molecule in a chemfig scheme, the frames of a forest, the edges of a tikzcd in a node.
+%
+% So such a picture turns box mode off, as it does in pgf's own driver for dvisvgm, and the colours
+% \pgfpicture sets first are written whole. A picture at the outermost level is written to the byte as
+% web2js's driver has it.
+
+\newif\ifpgf@sys@svg@inpicture
+\newif\ifpgf@sys@svg@outermost
+\newif\ifpgf@sys@svg@matrixbox
+
+\def\pgfsys@beginpicture{%
+  \ifpgf@sys@svg@inpicture%
+    \pgf@sys@svg@outermostfalse%
+    \pgfsys@svg@boxmodefalse%
+    \pgfsys@svg@close@strokenonefalse%
+  \else%
+    \pgf@sys@svg@inpicturetrue%
+    \pgf@sys@svg@outermosttrue%
+  \fi%
+  \let\pgf@sys@svg@first@color\current@color%
+  \global\pgf@sys@svg@matrixboxfalse%
+  \pgfsys@invoke{<svg beginpicture><g stroke-miterlimit="10" transform="translate({?x},{?y}) scale(1,-1)">}%
+}
+\def\pgfsys@endpicture{%
+  \ifpgf@sys@svg@outermost\pgf@sys@svg@defs@list\fi%
+  \pgfsys@invoke{</g></svg endpicture>}%
+  \ifx\pgf@nodecallback\pgf@matrix@nodecallback\global\pgf@sys@svg@matrixboxtrue\fi%
+}
+
+% The cells of a matrix are pictures too, and pgf sets no colour when one begins: in a PDF it draws with
+% what the matrix is drawn with. The matrix's box went the way of a node's text, into black for its
+% fills and nothing for its lines. There is no text in it but in nodes of its own, so it goes in as it
+% is, and the cells inherit the matrix's colours, its pattern, and whatever else there is. Only a \color
+% given inside the picture is written first, which pgf knows nothing of.
+%
+% That box is the first one pgf places after a cell ends, unless another picture begins before, as the
+% next cell does. pgf has every cell report its nodes to the matrix, and no other picture does.
+
+\def\pgfsys@hbox#1{%
+  {%
+    \setbox#1=\hbox{\box#1}%
+    \wd#1=0pt%
+    \ht#1=0pt%
+    \dp#1=0pt%
+    \ifpgf@sys@svg@matrixbox%
+      \global\pgf@sys@svg@matrixboxfalse%
+      \ifx\current@color\pgf@sys@svg@first@color\else\pgfsetcolor{.}\fi%
+      \pgfsys@invoke{<g transform="scale(-1,1) translate({?x},{?y}) scale(-1,-1)">}%
+    \else%
+      \pgfsetcolor{.}%
+      \pgfsys@invoke{<g stroke="none" transform="scale(-1,1) translate({?x},{?y}) scale(-1,-1)">}%
+    \fi%
+    \box#1\pgfsys@invoke{</g>}%
+  }%
+}
+
+% A node kept in a box to be placed later, as forest does with each of its nodes, is drawn with the
+% colours of where it is placed as well. pgf wraps it in a picture and places that as text, and says in
+% pgfsys.code.tex that a driver to which a picture in a picture makes a difference should do this instead.
+
+\def\pgfsys@pictureboxsynced#1{%
+  \pgfsys@beginscope%
+    \pgflowlevelsynccm%
+    \setbox#1=\hbox{\box#1}%
+    \wd#1=0pt%
+    \ht#1=0pt%
+    \dp#1=0pt%
+    \box#1%
+  \pgfsys@endscope%
+}
+
+% ---------------------------------------------------------------------------------------------------
+% Patterns.
+%
+% pgf's SVG code writes a path filled with a pattern as a reference to the pattern's definition, and
+% leaves two commands to the driver: one is given the definition, the other is called where it is
+% used. web2js's driver has neither, so the reference led nowhere and the path was not filled.
+%
+% Every picture at the outermost level ends with the definitions of all the patterns used so far.
+% Written where a pattern is first used, a definition was lost with a box that is measured and thrown
+% away, and forest keeps the nodes it draws and throws away the pictures it draws them in; in a hidden
+% scope, it was hidden with it. Not every picture uses them all, and one definition is a few hundred
+% bytes.
+
+\let\pgf@sys@svg@defs@list\pgfutil@empty
+
+\def\pgf@sys@svg@make@defs#1#2{%
+  {\let\#\pgf@sys@svg@hash\expandafter\xdef\csname pgf@sys@svg@defs@#1\endcsname{#2}}%
+}
+\def\pgf@sys@svg@ref@defs#1{%
+  \expandafter\ifx\csname pgf@sys@svg@defs@used@#1\endcsname\relax%
+    \expandafter\global\expandafter\let\csname pgf@sys@svg@defs@used@#1\endcsname\pgfutil@empty%
+    \xdef\pgf@sys@svg@defs@list{\unexpanded\expandafter{\pgf@sys@svg@defs@list}\noexpand\pgf@sys@svg@write@defs{#1}}%
+  \fi%
+}
+\def\pgf@sys@svg@write@defs#1{%
+  \pgfsys@invoke{<defs>\csname pgf@sys@svg@defs@#1\endcsname</defs>}%
+}
+
+% The definition itself, in place of pgf's, which draws the pattern's code in a tile that begins at the
+% origin and is as large as the step from one tile to the next. A pattern is declared with a box of its
+% own, which may begin elsewhere: at minus half the step for every pattern of patterns.meta, of which
+% pgf's definition drew a quarter. And the box may be larger than the step, so that neighbours overlap:
+% the corners of the sloping lines of the patterns library are drawn by the tile next to theirs. An SVG
+% tile draws nothing outside itself, so here it begins where the box does, and the code is drawn in it
+% once for each neighbour whose box reaches into it. It begins there by a translation, and the code is
+% translated back: with x and y on the <pattern>, browsers move what is drawn in the tile as well.
+%
+% The code starts from PDF's own graphics state, as it does in a PDF, and not from that of the path the
+% pattern first fills: a dashed path would give it dashed lines.
+%
+% #1 the pattern, #2-#7 its transformation matrix, #8 its code, #9 1 when it has colours of its own.
+% pgf has its box in \pgf@xa, \pgf@ya, \pgf@xb and \pgf@yb, and the step in \pgf@xc and \pgf@yc.
+
+\def\pgfsys@@declarepattern#1#2#3#4#5#6#7#8#9{%
+  {%
+    \pgfutil@tempdima=#6\relax%
+    \pgfutil@tempdimb=#7\relax%
+    \ifdim\pgf@xc<0pt\relax\pgf@xc=-\pgf@xc\fi%
+    \ifdim\pgf@yc<0pt\relax\pgf@yc=-\pgf@yc\fi%
+    \advance\pgf@xb by-\pgf@xa% the box's width
+    \advance\pgf@yb by-\pgf@ya% and its height
+    \ifdim\pgf@xb<0pt\relax\advance\pgf@xa by\pgf@xb\pgf@xb=-\pgf@xb\fi%
+    \ifdim\pgf@yb<0pt\relax\advance\pgf@ya by\pgf@yb\pgf@yb=-\pgf@yb\fi%
+    \edef\pgf@sys@svg@pattern@box{<rect x="\pgf@sys@tonumber\pgf@xa" y="\pgf@sys@tonumber\pgf@ya" width="\pgf@sys@tonumber\pgf@xb" height="\pgf@sys@tonumber\pgf@yb"/>}%
+    \edef\pgf@sys@svg@pattern@there{translate(\pgf@sys@tonumber\pgf@xa,\pgf@sys@tonumber\pgf@ya)}%
+    \pgf@xa=-\pgf@xa%
+    \pgf@ya=-\pgf@ya%
+    \edef\pgf@sys@svg@pattern@back{transform="translate(\pgf@sys@tonumber\pgf@xa,\pgf@sys@tonumber\pgf@ya)"}%
+    \edef\pgf@sys@svg@pattern@state{stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="none" stroke-dashoffset="0" stroke-opacity="1" fill-opacity="1" fill-rule="nonzero"}%
+    \pgf@sys@svg@pattern@onetiletrue%
+    \ifdim\pgf@xb=\pgf@xc\else\pgf@sys@svg@pattern@onetilefalse\fi%
+    \ifdim\pgf@yb=\pgf@yc\else\pgf@sys@svg@pattern@onetilefalse\fi%
+    \ifpgf@sys@svg@pattern@onetile%
+      \def\pgf@sys@svg@pattern@code{<g id="pgfsym#1" \pgf@sys@svg@pattern@back\space\pgf@sys@svg@pattern@state>#8</g>}%
+    \else%
+      \let\pgf@sys@svg@pattern@uses\pgfutil@empty%
+      \pgf@sys@svg@pattern@columns{#1}%
+      \def\pgf@sys@svg@pattern@code{%
+        <clipPath id="pgfbox#1">\pgf@sys@svg@pattern@box</clipPath>%
+        <g id="pgftile#1" clip-path="url(\#pgfbox#1)" \pgf@sys@svg@pattern@state>#8</g>%
+        <g id="pgfsym#1" \pgf@sys@svg@pattern@back>\pgf@sys@svg@pattern@uses</g>}%
+    \fi%
+    \pgf@sys@svg@make@defs{#1}{%
+      \pgf@sys@svg@pattern@code%
+      <pattern id="pgfpat#1" patternUnits="userSpaceOnUse" width="\pgf@sys@tonumber\pgf@xc" height="\pgf@sys@tonumber\pgf@yc" patternTransform="matrix(#2 #3 #4 #5 \pgf@sys@tonumber\pgfutil@tempdima\space\pgf@sys@tonumber\pgfutil@tempdimb) \pgf@sys@svg@pattern@there"%
+      \ifnum#9=1 ><g stroke="\#000" fill="\#000"><use xlink:href="\#pgfsym#1"/></g></pattern>\else/>\fi}%
+  }%
+}
+\newif\ifpgf@sys@svg@pattern@onetile
+
+% The tile's own code, and that of the neighbours to the left and below whose boxes reach into it: those
+% a number of steps away that is shorter than the box. Never more than forty each way, whatever the two
+% are.
+
+\def\pgf@sys@svg@pattern@columns#1{%
+  \pgf@x=0pt\relax%
+  \c@pgf@counta=0\relax%
+  \pgfutil@loop%
+    \pgf@y=0pt\relax%
+    \c@pgf@countb=0\relax%
+    {\pgfutil@loop%
+      \pgf@sys@svg@pattern@use{#1}%
+      \advance\pgf@y by-\pgf@yc%
+      \advance\c@pgf@countb by1\relax%
+      \pgf@xd=\pgf@y\advance\pgf@xd by\pgf@yb%
+      \ifdim\pgf@xd>0.01pt\relax\else\c@pgf@countb=40\relax\fi%
+    \ifnum\c@pgf@countb<40\relax%
+    \pgfutil@repeat}%
+    \advance\pgf@x by-\pgf@xc%
+    \advance\c@pgf@counta by1\relax%
+    \pgf@xd=\pgf@x\advance\pgf@xd by\pgf@xb%
+    \ifdim\pgf@xd>0.01pt\relax\else\c@pgf@counta=40\relax\fi%
+  \ifnum\c@pgf@counta<40\relax%
+  \pgfutil@repeat%
+}
+\def\pgf@sys@svg@pattern@use#1{%
+  \xdef\pgf@sys@svg@pattern@uses{\pgf@sys@svg@pattern@uses<use xlink:href="\noexpand\#pgftile#1" x="\pgf@sys@tonumber\pgf@x" y="\pgf@sys@tonumber\pgf@y"/>}%
+}
+
+\endinput

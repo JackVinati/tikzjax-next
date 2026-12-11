@@ -46,5 +46,24 @@
   "pgfplotstable.coltype.code.tex",
 
   "xargs.sty",
-  "verbatim.sty"
+  "verbatim.sty",
+
+  "//",
+  "// The bold of \\mathfrak, and the Euler script letters, which eucal and euscript give as \\mathcal or",
+  "// \\mathscr. Their faces ship already, in the BaKoMa set. Every size there is, so that none is left",
+  "// for a formula to find missing.",
+  "//",
+
+  "eucal.sty",
+  "euscript.sty",
+  "ueus.fd",
+  "eufb10.tfm",
+  "eufb5.tfm",
+  "eufb7.tfm",
+  "eusb10.tfm",
+  "eusb5.tfm",
+  "eusb7.tfm",
+  "eusm10.tfm",
+  "eusm5.tfm",
+  "eusm7.tfm"
 ]

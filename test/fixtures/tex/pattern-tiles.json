@@ -1,0 +1,4 @@
+{
+  "dataset": { "tikzLibraries": "patterns,patterns.meta" },
+  "note": "upstream #59. A pattern whose tile begins elsewhere than at the origin, ones whose tiles overlap, one at an angle, one with colours of its own, one under a dashed and half transparent path, and the same one in three pictures (engine-build/pgf-driver.def, D52)."
+}

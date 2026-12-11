@@ -1,8 +1,8 @@
 /**
- * The three changes the build makes to @drgrice1/dvi2html, applied wherever dvi2html is bundled: the
+ * The four changes the build makes to @drgrice1/dvi2html, applied wherever dvi2html is bundled: the
  * shipped worker (scripts/engine-assets.mjs) and every script that renders through the engine. The
- * first two are about characters that TeX sets and the shipped faces can draw, and that cost the
- * whole diagram. The third is about a picture with nothing in it, which costs the diagram too.
+ * first two and the last are about characters that TeX sets and the shipped faces can draw, and that
+ * cost the whole diagram. The third is about a picture with nothing in it, which costs the diagram too.
  *
  * 1. dvi2html's TFM reader skips the last character of every font. The reader takes the font's
  * character range from its header, where `ec` — the largest character code — is inclusive, and
@@ -53,9 +53,21 @@
  * counting as it goes: a beginning at the outermost level is the root `<svg …>`, an end that comes
  * back to it is `</svg>`, and any other marker is nothing. A string with one marker in it, which is
  * every string any fixture had, comes out as it did. Upstream: src/html.ts putSVG.
+ *
+ * 4. dvi2html knows 112 fonts and no more. It has the metrics of those in a table, and throws "Could
+ * not find font eufm10" for any other, so \mathfrak and \mathscr failed, and the Euler script letters
+ * with them, though TeX has their metrics from the engine's own files (internal/DECISIONS.md D53). The
+ * patched one asks engine-src/metrics.ts first, which has those files for the fonts whose faces ship.
+ * Their characters are not in the glyph table either, and are at BaKoMa's codepoints, which the second
+ * change falls back to. Reading rsfs took two more edits: its file has a header of 2 words where the
+ * reader takes every header for 18 or longer, and refuses the file ("Bad TFM file"), and 6 font
+ * parameters where it reads 7, past the end. A header is as long as the file says, 2 being the least
+ * TeX allows, and a parameter the file does not have is 0, as TeX has it. Every font in the table has
+ * a header of 18 words and, but for the math italics, whose parameters it does not read, 7 parameters
+ * or more, so nothing it draws changes. Upstream: src/tfm/index.ts.
  */
 import { readFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import esbuild from 'esbuild';
 
@@ -76,7 +88,7 @@ const READ_CHARACTERS_FIXED =
  */
 const GLYPH_LOOKUP = /(\w+)\[this\.font\.name\]\[(\w+)\.toString\(\)\]\.toString\(16\)/g;
 const GLYPH_LOOKUP_FIXED =
-	/\(\w+\[this\.font\.name\]\[(\w+)\.toString\(\)\]\?\?\(\1<10\?0xf0a1\+\1:\1<33\?0xf0a3\+\1:\1<127\?0xf000\+\1:0xf0c4\)\)\.toString\(16\)/;
+	/\(\w+\[this\.font\.name\]\?\.\[(\w+)\.toString\(\)\]\?\?\(\1<10\?0xf0a1\+\1:\1<33\?0xf0a3\+\1:\1<127\?0xf000\+\1:0xf0c4\)\)\.toString\(16\)/;
 
 /** `text` as a pattern that matches it literally. */
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
@@ -114,6 +126,35 @@ const PICTURE_MARKERS_FIXED = new RegExp(
 	escapeRegExp('.replace(/<\\/?svg\\b[^>]*>/g,(t)=>t==="<svg beginpicture>"?(++this.svgDepth>1?"":`'),
 );
 
+/**
+ * The three places the fourth patch edits, as the minified bundle spells them: where the reader takes
+ * the length of a file's header, where it reads the font parameters, and the two functions that find a
+ * font's metrics, the bytes of it and what is read from them. The names of one or two letters are the
+ * minifier's, and are matched as any name, the same one in each place where the same stands here.
+ */
+export const HEADER_LENGTH_SHAPE = 'this.table_lengths[EA]=Math.max(18,A),this.number_of_chars=';
+export const FONT_PARAMETERS_SHAPE =
+	'read_font_parameters(){this.seek_to_table(hA),"TeX math italic"==this.tfm.character_coding_scheme||' +
+	'this.tfm.set_font_parameters([...Array(7).keys()].map((()=>this.read_fix_word())))';
+export const METRICS_SHAPE =
+	'function UA(A){if(A in cA)return e.hp.from(cA[A],"base64");throw new Error(`Could not find font ${A}`)}' +
+	'function MA(A){return B=UA(A),new aA(B).tfm;var B}';
+
+/** A pattern for `shape`, with each name of one or two letters in it as a group of the same name. */
+const shaped = (shape) => {
+	const seen = new Set();
+	const body = escapeRegExp(shape).replace(/(?<![\w.$])[A-Za-z][A-Za-z]?(?!\w)/g, (name) => {
+		if (/^(?:if|in|tf)$/.test(name)) return name;
+		if (seen.has(name)) return `\\k<${name}>`;
+		seen.add(name);
+		return `(?<${name}>\\w+)`;
+	});
+	return new RegExp(body, 'g');
+};
+
+/** The name engine-src/metrics.ts is imported under in the patched bundle. */
+const METRICS_OF = 'tikzjaxMetricsOf';
+
 /** One edit to the bundle, made only when its pattern matches exactly once, and checked after. */
 function patchOnce(code, pattern, replacement, fixed, what, defect) {
 	const found = code.match(pattern) ?? [];
@@ -132,8 +173,9 @@ function patchOnce(code, pattern, replacement, fixed, what, defect) {
 
 /**
  * dvi2html's bundle with its TFM reader reading the last character too, its glyph lookup falling
- * back to BaKoMa's own codepoint for a character its table lacks, and its picture markers taken in
- * order. Throws if it cannot be sure.
+ * back to BaKoMa's own codepoint for a character its table lacks, its picture markers taken in order,
+ * and the metrics of the fonts it does not know taken from METRICS_OF, which the plugin below imports.
+ * Throws if it cannot be sure.
  */
 export function patchDvi2html(code) {
 	const tfm = patchOnce(
@@ -152,15 +194,49 @@ export function patchDvi2html(code) {
 		'putSVG picture-marker count',
 		'writes a second root <svg> for a picture that begins and ends in one raw string',
 	);
-	return patchOnce(
+	const glyphs = patchOnce(
 		markers,
 		GLYPH_LOOKUP,
 		(_, table, c) =>
-			`(${table}[this.font.name][${c}.toString()]??` +
+			`(${table}[this.font.name]?.[${c}.toString()]??` +
 			`(${c}<10?0xf0a1+${c}:${c}<33?0xf0a3+${c}:${c}<127?0xf000+${c}:0xf0c4)).toString(16)`,
 		GLYPH_LOOKUP_FIXED,
 		'glyph lookup',
 		'has no glyph map entry for character 32 of cmr10, the stroke of Ł',
+	);
+	const header = patchOnce(
+		glyphs,
+		shaped(HEADER_LENGTH_SHAPE),
+		'this.table_lengths[$<EA>]=$<A>,this.number_of_chars=',
+		/this\.table_lengths\[\w+\]=\w+,this\.number_of_chars=/,
+		'TFM header length',
+		'takes every header for 18 words or more, and refuses rsfs10',
+	);
+	const parameters = patchOnce(
+		header,
+		shaped(FONT_PARAMETERS_SHAPE),
+		(found, table) =>
+			found.replace(
+				'()=>this.read_fix_word()',
+				`n=>n<this.table_lengths[${table}]?this.read_fix_word():0`,
+			),
+		/\[\.\.\.Array\(7\)\.keys\(\)\]\.map\(\(n=>n<this\.table_lengths\[\w+\]\?this\.read_fix_word\(\):0\)\)/,
+		'TFM font parameters',
+		'reads 7 of them from rsfs10, which has 6',
+	);
+	return patchOnce(
+		parameters,
+		shaped(METRICS_SHAPE),
+		(found, ...groups) => {
+			const { UA, A, e, B } = groups.at(-1);
+			return found.replace(
+				`return ${B}=${UA}(${A})`,
+				`return ${B}=((own)=>own?${e}.hp.from(own):${UA}(${A}))(${METRICS_OF}(${A}))`,
+			);
+		},
+		new RegExp(`\\?\\w+\\.hp\\.from\\(own\\):\\w+\\(\\w+\\)\\)\\(${METRICS_OF}\\(\\w+\\)\\)`),
+		"lookup of a font's metrics",
+		'has no metrics for eufm10 and rsfs10',
 	);
 }
 
@@ -175,7 +251,13 @@ export function dvi2htmlPatch() {
 			});
 			build.onLoad({ filter: DVI2HTML_ENTRY }, (args) => {
 				applied++;
-				return { contents: patchDvi2html(readFileSync(args.path, 'utf8')), loader: 'js' };
+				const metrics = JSON.stringify(
+					resolve(import.meta.dirname, '..', 'engine-src', 'metrics.ts'),
+				);
+				return {
+					contents: `import{metricsOf as ${METRICS_OF}}from${metrics};${patchDvi2html(readFileSync(args.path, 'utf8'))}`,
+					loader: 'js',
+				};
 			});
 			build.onEnd((result) => {
 				// Zero means dvi2html reached the bundle by some other path — a new entry file, a

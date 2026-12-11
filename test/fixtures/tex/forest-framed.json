@@ -1,0 +1,4 @@
+{
+  "dataset": { "texPackages": { "forest": "", "tikz-cd": "" }, "tikzLibraries": "patterns" },
+  "note": "forest keeps each node in a box and throws away the picture it drew it in, and tikz-cd's cells are a matrix's: the frames were missing until 0.4.0 (D51), and a pattern's definition must not be in the picture that goes (D52)."
+}

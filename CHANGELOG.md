@@ -3,8 +3,34 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
-## 0.3.1 — unreleased
+## 0.4.0 — unreleased
 
+Four things on the list of known limitations are gone from it. Some diagrams are compiled once more
+after the update, the next time they are shown: those with a picture inside a picture, a matrix, a
+`tikzcd` or a `forest` that draws or fills something, a plot's legend or error bars, a reaction scheme,
+chemfig's lone pairs, the `spy` library or a pattern. The others come from the cache as before.
+
+- A picture inside a picture is drawn with its lines. In the text of a node only its text and its fills
+  were there, and in a matrix nothing that had no colour of its own. That was behind several things:
+  - the molecules of a chemfig reaction scheme (`\schemestart`), and of a `\chemfig` in a node, had no
+    bonds;
+  - `for tree={draw}` drew no frames in a `forest`, and neither did `nodes={draw}` in a matrix or in the
+    cells of a `tikzcd`;
+  - a `tikzcd`, a circuit or a plot in a node lost its arrows, its wires or its axes;
+  - a plot's error bars had no caps, and a black line no sample in the legend;
+  - chemfig's lone pairs drawn as lines were missing, and so were the lines in a `\spy` glass.
+- What a matrix draws takes the matrix's colours: `\matrix[red]` filled its shapes in black.
+- `patterns` and `patterns.meta` work, in a PDF export and in a saved SVG too. A shape filled with a
+  pattern was left empty, and so were the hatched blobs of tikz-feynhand.
+- `\mathfrak` and `\mathscr` work, in bold too for `\mathfrak`, and so do the Euler script letters of
+  `euscript` and `eucal`, which are new in the plugin. A diagram with one of them failed.
+- A copied, saved or finalized SVG has its outermost lines whole. Half their width was cut off at the
+  edge.
+- A diagram compiled again after an update no longer comes back as the previous plugin drew it, for those
+  who still have that plugin's cache.
+- The card for a diagram with a font the plugin cannot draw says so. It took the sentence for the name of
+  a missing file, and read "The font … is not supported by the SVG converter. is not bundled with this
+  TeX engine".
 - Finalize leaves a diagram as it is when its TeX has both `%%` and `--!>` in it. It kept the source in
   an HTML comment, which Reading view ends at a `--!>` too, and showed the rest of the TeX as text. A
   note with one finalized by 0.3.0 is repaired by un-finalizing it.

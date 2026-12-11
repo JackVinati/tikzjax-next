@@ -46,13 +46,17 @@
    leave the author's white as theme ink. Found in review. */
 .tikzjax-figure svg.tz-paper-fill,
 .tikzjax-zoom-surface svg .tz-paper-fill,
-.tikzjax-zoom-surface svg.tz-paper-fill {
+.tikzjax-zoom-surface svg.tz-paper-fill,
+/* And the class alone: what a pattern draws is reached through a <use>, and Chromium does not look
+   for the figure from in there. */
+.tz-paper-fill {
 	fill: var(--tikz-paper);
 }
 .tikzjax-figure svg .tz-paper-stroke,
 .tikzjax-figure svg.tz-paper-stroke,
 .tikzjax-zoom-surface svg .tz-paper-stroke,
-.tikzjax-zoom-surface svg.tz-paper-stroke {
+.tikzjax-zoom-surface svg.tz-paper-stroke,
+.tz-paper-stroke {
 	stroke: var(--tikz-paper);
 }
 

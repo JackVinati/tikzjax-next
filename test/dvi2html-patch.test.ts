@@ -2,7 +2,14 @@
 import { Buffer } from 'buffer/';
 import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
-import { dvi2htmlPatch, patchDvi2html, PICTURE_MARKERS_SHAPE } from '../scripts/dvi2html-patch.mjs';
+import {
+	dvi2htmlPatch,
+	FONT_PARAMETERS_SHAPE,
+	HEADER_LENGTH_SHAPE,
+	METRICS_SHAPE,
+	patchDvi2html,
+	PICTURE_MARKERS_SHAPE,
+} from '../scripts/dvi2html-patch.mjs';
 import { currentCode, legacyCharacter } from '../src/cache/legacy-glyphs';
 
 /*
@@ -18,12 +25,17 @@ import { currentCode, legacyCharacter } from '../src/cache/legacy-glyphs';
 
 type Dvi2html = (input: AsyncGenerator<Buffer>, output: unknown) => Promise<unknown>;
 type TfmData = (font: string) => Uint8Array;
+type GiveMetrics = (find: (font: string) => Uint8Array | undefined) => void;
 
 /** `@drgrice1/dvi2html` bundled for the browser as the worker bundles it, evaluated in this realm. */
-async function loadDvi2html(patched: boolean): Promise<{ dvi2html: Dvi2html; tfmData: TfmData }> {
+async function loadDvi2html(
+	patched: boolean,
+): Promise<{ dvi2html: Dvi2html; tfmData: TfmData; giveMetrics: GiveMetrics }> {
 	const result = await build({
 		stdin: {
-			contents: "export { dvi2html, tfmData } from '@drgrice1/dvi2html';",
+			contents:
+				"export { dvi2html, tfmData } from '@drgrice1/dvi2html';" +
+				"export { giveMetrics } from './engine-src/metrics.ts';",
 			resolveDir: '.',
 			loader: 'js',
 		},
@@ -36,7 +48,11 @@ async function loadDvi2html(patched: boolean): Promise<{ dvi2html: Dvi2html; tfm
 		plugins: patched ? [dvi2htmlPatch()] : [],
 	});
 	const text = result.outputFiles[0]?.text ?? '';
-	return new Function(`${text}\nreturn DVI2HTML;`)() as { dvi2html: Dvi2html; tfmData: TfmData };
+	return new Function(`${text}\nreturn DVI2HTML;`)() as {
+		dvi2html: Dvi2html;
+		tfmData: TfmData;
+		giveMetrics: GiveMetrics;
+	};
 }
 
 /**
@@ -129,7 +145,7 @@ async function draw(dvi2html: Dvi2html, dvi: Uint8Array): Promise<string> {
 	return out;
 }
 
-const { dvi2html: patched, tfmData } = await loadDvi2html(true);
+const { dvi2html: patched, tfmData, giveMetrics } = await loadDvi2html(true);
 const { dvi2html: shipped } = await loadDvi2html(false);
 
 /** The codepoints dvi2html wrote into the SVG, in order. */
@@ -156,7 +172,21 @@ const MARKERS_FIXED =
 /** The glyph lookup in HTMLMachine's putText, as the minified bundle spells it, and as patched. */
 const GLYPH = 'fA[this.font.name][w.toString()].toString(16)';
 const GLYPH_FIXED =
-	'(fA[this.font.name][w.toString()]??(w<10?0xf0a1+w:w<33?0xf0a3+w:w<127?0xf000+w:0xf0c4)).toString(16)';
+	'(fA[this.font.name]?.[w.toString()]??(w<10?0xf0a1+w:w<33?0xf0a3+w:w<127?0xf000+w:0xf0c4)).toString(16)';
+
+/** The three places a font dvi2html does not know needed an edit in, as the bundle spells them, and as patched. */
+const UNKNOWN = [HEADER_LENGTH_SHAPE, FONT_PARAMETERS_SHAPE, METRICS_SHAPE].join(';');
+const UNKNOWN_FIXED = [
+	'this.table_lengths[EA]=A,this.number_of_chars=',
+	FONT_PARAMETERS_SHAPE.replace(
+		'()=>this.read_fix_word()',
+		'n=>n<this.table_lengths[hA]?this.read_fix_word():0',
+	),
+	METRICS_SHAPE.replace(
+		'return B=UA(A)',
+		'return B=((own)=>own?e.hp.from(own):UA(A))(tikzjaxMetricsOf(A))',
+	),
+].join(';');
 
 describe('the dvi2html TFM patch', () => {
 	it.each(LAST)('draws the last character of %s, %s', async (font) => {
@@ -178,8 +208,8 @@ describe('the dvi2html TFM patch', () => {
 
 	it('refuses a dvi2html it does not recognise, rather than shipping it unpatched', () => {
 		const loop = 'for(let A=this.smallest_character_code;A<this.largest_character_code;++A)';
-		expect(patchDvi2html(`x;${loop}y;${GLYPH};${MARKERS}`)).toBe(
-			`x;${loop.split('A<this').join('A<=this')}y;${GLYPH_FIXED};${MARKERS_FIXED}`,
+		expect(patchDvi2html(`x;${loop}y;${GLYPH};${MARKERS};${UNKNOWN}`)).toBe(
+			`x;${loop.split('A<this').join('A<=this')}y;${GLYPH_FIXED};${MARKERS_FIXED};${UNKNOWN_FIXED}`,
 		);
 		expect(() => patchDvi2html(GLYPH)).toThrow('expected exactly one TFM read_characters loop');
 		expect(() => patchDvi2html(`${loop};${loop};${GLYPH}`)).toThrow('expected exactly one');
@@ -252,7 +282,7 @@ describe('the dvi2html glyph patch', () => {
 		expect(KNOWN.length).toBeGreaterThan(100);
 		expect(KNOWN).toContain('cmr10');
 		expect(KNOWN).toContain('lasy10');
-		// A face that ships with no metrics in dvi2html: \mathfrak's limit, not this patch's.
+		// A face that ships with no metrics in dvi2html, which the metrics patch below is for.
 		expect(KNOWN).not.toContain('eufm10');
 	});
 
@@ -276,6 +306,71 @@ describe('the dvi2html glyph patch', () => {
 		expect(() => patchDvi2html(`${loop};${MARKERS};${GLYPH};${GLYPH}`)).toThrow(
 			'expected exactly one glyph lookup',
 		);
+	});
+});
+
+/**
+ * A font with one character, the letter A, 0.75 of its size wide: the bytes of its .tfm. `header` is how
+ * many words its header has and `parameters` how many font parameters, which is what rsfs has few of.
+ */
+function tinyFont(header: number, parameters: number): Uint8Array {
+	const widths = [0, 0.75];
+	const heights = [0, 0.5];
+	const lengths = [header, 65, 65, widths.length, heights.length, 1, 1, 0, 0, 0, parameters];
+	const words = 6 + header + 1 + widths.length + heights.length + 1 + 1 + parameters;
+	const tfm = new DataView(new ArrayBuffer(4 * words));
+	[words, ...lengths].forEach((n, i) => tfm.setUint16(2 * i, n));
+	const fix = (word: number, value: number) => tfm.setInt32(4 * word, Math.round(value * 2 ** 20));
+	fix(6 + 1, 10); // the design size, 10pt
+	const chars = 6 + header;
+	tfm.setUint8(4 * chars, 1); // char_info of A: width 1,
+	tfm.setUint8(4 * chars + 1, 1 << 4); // height 1, depth 0
+	widths.forEach((w, i) => fix(chars + 1 + i, w));
+	heights.forEach((h, i) => fix(chars + 1 + widths.length + i, h));
+	return new Uint8Array(tfm.buffer);
+}
+
+describe('the dvi2html metrics patch', () => {
+	it('draws a font dvi2html does not know, with the metrics the engine has, where BaKoMa puts it', async () => {
+		giveMetrics((font) => (font === 'eufm10' ? tinyFont(18, 22) : undefined));
+		const html = await draw(patched, dviSetting('eufm10', A));
+		expect(html).toContain('font-family: eufm10');
+		expect(codepoints(html)).toEqual([0xf041]);
+	});
+
+	it('reads a font with a short header and six parameters, as rsfs10 has', async () => {
+		giveMetrics((font) => (font === 'rsfs10' ? tinyFont(2, 6) : undefined));
+		expect(codepoints(await draw(patched, dviSetting('rsfs10', A)))).toEqual([0xf041]);
+	});
+
+	it('goes on refusing, by name, a font that has metrics and no face', async () => {
+		giveMetrics(() => tinyFont(18, 16));
+		await expect(draw(patched, dviSetting('tcrm1000', A))).rejects.toThrow(
+			'Could not find font tcrm1000',
+		);
+	});
+
+	it('is what makes the difference: unpatched, eufm10 loses the diagram', async () => {
+		await expect(draw(shipped, dviSetting('eufm10', A))).rejects.toThrow('Could not find font eufm10');
+	});
+
+	it('measures a font it knows with its own table, whatever the engine has', async () => {
+		giveMetrics(() => tinyFont(2, 6));
+		const dvi = dviSetting('cmr10', [A, 66, 67]);
+		expect(await draw(patched, dvi)).toBe(await draw(shipped, dvi));
+	});
+
+	it('refuses a dvi2html whose reader or table it does not recognise', () => {
+		const rest = `for(let A=this.smallest_character_code;A<this.largest_character_code;++A);${GLYPH};${MARKERS}`;
+		expect(() => patchDvi2html(rest)).toThrow('expected exactly one TFM header length');
+		expect(() => patchDvi2html(`${rest};${HEADER_LENGTH_SHAPE}`)).toThrow(
+			'expected exactly one TFM font parameters',
+		);
+		expect(() =>
+			patchDvi2html(
+				`${rest};${HEADER_LENGTH_SHAPE};${FONT_PARAMETERS_SHAPE};${METRICS_SHAPE};${METRICS_SHAPE}`,
+			),
+		).toThrow("expected exactly one lookup of a font's metrics");
 	});
 });
 

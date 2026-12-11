@@ -41,15 +41,15 @@ from "what the 2022 bundle contained" should be checked against
 `engine-build/out/tex-versions.txt` and the plugin's own settings screen, which report what the
 installed build actually holds.
 
-**5. #55 / #84 / #113 (`\mathfrak`, `\mathscr`) stay open, for a different reason.**
-The table files them under "needs the font pipeline as well". That is right, but not because the
+**5. #55 / #84 / #113 (`\mathfrak`, `\mathscr`) stayed open until 0.4.0, for a different reason.**
+Both are drawn since (D53). What stood in the way: the table files them under "needs the font pipeline as well". That is right, but not because the
 fonts are missing: the WOFF2 faces ship, and the TFM metrics are now bundled too. `dvi2html` calls
 its own built-in metric table when parsing the DVI, and that table covers only Computer Modern and
 is not extensible from outside. Fixing this means extending or vendoring `@drgrice1/dvi2html`.
 The plugin now says so — *"The font eufm10 is not supported by the SVG converter"* — instead of
 failing blankly.
 
-**6. #59 (`patterns`) has a sharper diagnosis.** The table says the pgfsys driver "never emits
+**6. #59 (`patterns`) had a sharper diagnosis, and works since 0.4.0 (D52).** The table says the pgfsys driver "never emits
 `<pattern>`". It does: the output contains `<pattern id="pgfupat1" xlink:href="#pgfpat3">`. What is
 missing is the *definition* `#pgfpat3` (and the `#pgfsym3` it uses). That is a specific gap in the
 driver, in code this project now builds.
@@ -81,9 +81,13 @@ character goes, and the worker writes the character over it in the platform's sa
 emoji go the same way, and since 0.2.0's `\ifincsname` names in any script work too. What a
 rebuild would still add is those scripts in Computer Modern's design, and text that wraps.
 
-**What has not changed:** everything resting on the DVI being wrong before any JavaScript runs
-(#25, #54 — a contributor opened `input.dvi` in TeXShop and the bonds were already absent), on
-LuaTeX (#20), or on Obsidian Publish running no community plugins (#37, #47).
+**9. #25 / #54 / #69 / #75 / #78 / #94 (chemfig) are one fault, and it was not in the DVI.** A
+contributor opened `input.dvi` in TeXShop and the bonds were absent, and this table took that for the
+cause. They are there, drawn in no colour, as every line of a picture inside a picture was; fixed in
+0.4.0 (D51). `\chemmove` (#9) still needs position tracking, as above.
+
+**What has not changed:** everything resting on LuaTeX (#20), or on Obsidian Publish running no
+community plugins (#37, #47).
 
 Sorted by category, then severity (critical → high → medium → low).
 
@@ -172,7 +176,7 @@ Ranked by cost:
 - **Cheapest (files only, no engine change):** #28 #79 (pgfplots libraries — spike S1, ~3-5 d), then #17 #34 #40 #41 #56 #88 #92 #99.
 - **Needs the font pipeline as well:** #55 #113 #19 #36 #53.
 - **Needs the pdfTeX primitives / a new format dump:** #86 → then #30, #22, #50, and modern circuitikz #62 #63 and pgfplots #108 #110 #44.
-- **Needs driver / dvi2html work:** #59 (patterns), #25 #54 (chemfig DVI), #69 #75 #78 #94 (nested pictures), #107 (suspected metric).
+- **Needs driver / dvi2html work:** #107 (suspected metric). Done in 0.4.0: #59 (patterns), #25 #54 #69 #75 #78 #94 (pictures in pictures).
 - **Is the enabling infrastructure:** #8 #10 #11 #35 #68.
 
 ## Won't fix / upstream limit

@@ -33,7 +33,7 @@ failed=()
 
 # The SVG pgfsys driver lives in the web2js repo, not in TeX Live. Without it here every fixture
 # errors on \pgfsysdriver and the recorded closure is the dvips one, which is not what runs.
-cp /opt/src/web2js/pgfsys-ximera.def .
+sed '/^\\endinput/,$d' /opt/src/web2js/pgfsys-ximera.def | cat - /opt/engine-build/pgf-driver.def > pgfsys-ximera.def
 ok "pgfsys-ximera.def staged"
 
 for tex in "$FIXTURES"/*.tex; do

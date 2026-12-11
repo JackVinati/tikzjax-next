@@ -79,6 +79,23 @@ describe('the code generator TeX is compiled with', () => {
 });
 
 /*
+ * The file that has TikZ's drawings written as SVG (D51, D52): web2js's, and ours after it. It is read
+ * into the format, so an edit to ours does nothing until the engine is built again.
+ */
+describe("pgf's driver", () => {
+	it('is the one the committed engine was built with', () => {
+		const hash = sha256Hex(readText('engine-build/pgf-driver.def')).slice(0, 16);
+		expect(field(readText('engine-build/out/BUILD-MANIFEST.txt'), 'pgf driver')).toBe(
+			`pgf-driver.def (engine-build, after web2js's pgfsys-ximera.def, sha256 ${hash})`,
+		);
+	});
+
+	it("follows web2js's own, held to its sum", () => {
+		expect(readText('engine-build/build-engine.sh')).toMatch(/^DRIVER_AFTER=[0-9a-f]{64}$/m);
+	});
+});
+
+/*
  * memory-layout.json, which the build writes as web2js lays TeX's globals out: where each lies in the
  * memory, and for an array its index range. It is what lets the worker find the parts of the memory a
  * run can have written, by TeX's own counters, so the offsets must be the engine's. Read against the

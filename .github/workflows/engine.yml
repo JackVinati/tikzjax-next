@@ -1,6 +1,6 @@
 name: Engine
 
-# The TeX engine build: Pascal -> WebAssembly, a 156 MiB core dump, and 252 TeX files resolved
+# The TeX engine build: Pascal -> WebAssembly, a 156 MiB core dump, and 264 TeX files resolved
 # out of a pinned TeX Live. It takes about ten minutes and needs Docker, so it does not run on
 # every push. It runs when its own inputs change, on a weekly schedule so a rotted upstream is
 # found before a release needs it, and on demand.

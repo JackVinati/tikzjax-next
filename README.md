@@ -477,18 +477,18 @@ for the installed build):
 | standalone class | 1.5a |
 
 Loaded before your block starts: the `standalone` class, `tikz` (with `pgf`) and `xcolor`. Besides
-those, there are 44 packages (counting the ones the others load), 84 TikZ libraries and 16 pgfplots
-libraries, from 252 TeX files. The lists below are taken from the build itself, and a test keeps
+those, there are 46 packages (counting the ones the others load), 84 TikZ libraries and 16 pgfplots
+libraries, from 264 TeX files. The lists below are taken from the build itself, and a test keeps
 them in step with it.
 
 **Packages**, for `\usepackage` or `%!tikz packages=`, including the ones the others load:
 
 `amsbsy` `amsfonts` `amsgen` `amsmath` `amsopn` `amssymb` `amstext` `array` `atveryend`
-`atveryend-ltx` `calc` `chemfig` `circuitikz` `color` `elocalloc` `environ` `etoolbox` `eufrak`
-`expl3` `forest` `hf-tikz` `ifthen` `infwarerr` `inlinedef` `keyval` `ltxcmds` `mathrsfs`
-`mathtools` `mhsetup` `pdftexcmds` `pgfcalendar` `pgfopts` `pgfplots` `pgfplotstable` `preview`
-`siunitx` `tikz-3dplot` `tikz-cd` `tikz-feynhand` `translations` `trimspaces` `verbatim` `xargs`
-`xparse`
+`atveryend-ltx` `calc` `chemfig` `circuitikz` `color` `elocalloc` `environ` `etoolbox` `eucal`
+`eufrak` `euscript` `expl3` `forest` `hf-tikz` `ifthen` `infwarerr` `inlinedef` `keyval` `ltxcmds`
+`mathrsfs` `mathtools` `mhsetup` `pdftexcmds` `pgfcalendar` `pgfopts` `pgfplots` `pgfplotstable`
+`preview` `siunitx` `tikz-3dplot` `tikz-cd` `tikz-feynhand` `translations` `trimspaces` `verbatim`
+`xargs` `xparse`
 
 **TikZ libraries**, for `\usetikzlibrary` or `%!tikz libraries=`:
 
@@ -520,16 +520,16 @@ LuaTeX and `external` needs to run programs, and this engine has neither. What a
 `mathtools`, `xparse`, `siunitx`, `tikz-feynhand`, `arrows.meta`, shadings, `~`, letters with a
 dieresis, `Ł` and `ł`, accented node and style names (`(café)`, `grün`), `°` `×` `→` `±` `µ`
 `£` `€` `$` `©` `®` `ª` `º` with their text commands, labels in Chinese, Greek and Cyrillic beside
-node, style and colour names in them, and Chinese and Japanese wrapped in a `text width` node. The
-`patterns` library loads too, but see the limitations below.
+node, style and colour names in them, Chinese and Japanese wrapped in a `text width` node, pictures in
+nodes and in the cells of a matrix, chemfig's reaction schemes, `patterns` and `patterns.meta`,
+`\mathfrak`, `\mathscr` and `\EuScript`.
 
 ## Known limitations
 
 | | |
 | --- | --- |
-| `\mathfrak`, `\mathscr` | TeX compiles them, and then the diagram fails: the DVI-to-SVG converter has a fixed font table, and it has neither the Euler fonts nor rsfs. For `\mathfrak` the Euler face and its metrics both ship, so the fix is in `@drgrice1/dvi2html`. `\mathscr` (rsfs) has only its metrics bundled and no face at all, so it would need a face built as well as a converter change. |
-| `patterns` draws nothing | The driver emits the pattern reference but not the pattern definition. |
-| `chemfig`'s `\schemestart` loses bonds | The bonds are already missing in the DVI, before any JavaScript runs. |
+| `remember picture`, `\chemmove`, `\polymerdelim` | They need to know where TeX put something on the page, which this engine cannot tell them. An arrow drawn by `\chemmove` lands in the wrong place, and `\polymerdelim` draws no delimiters. |
+| Fadings, as in `path fading=north` | Drawn as a plain fill: the part that writes TikZ's drawings as SVG has no masks. |
 | `tikz-feynman` | LuaTeX only. `tikz-feynhand` is bundled and works. |
 | Greek, Cyrillic, CJK, Arabic, Hebrew, IPA, emoji | Not in this engine's fonts, so TeX sets each such character in a label as a box one em wide, and the plugin writes it over the box in your system's sans-serif font. It renders, but not in Computer Modern. Most accented Latin letters are typeset by TeX itself (Dvořák, Erdős, İstanbul, Łódź, café, Grüße, naïve), as are curly quotes, dashes and `…`; the exact set is measured from the engine and listed in `src/source/native-unicode.ts`. Nodes, coordinates, styles, colours and `\label`s can be named in any script. In typewriter type `Ł` and `ł` show a `␣` where the stroke should be, because that font has one in its place. |
 | `\textyen`, `\textperthousand`, `\textcircled` and the rest of TS1 | They come from the TS1 text companion font, which the SVG converter cannot draw, and the diagram fails. Typed as `¥` `¢` `‰` `½` `№`, those characters are drawn in sans-serif like the scripts above. `°` `×` `±` `µ` `·` `÷` `¬` `§` `¶` `†` `‡` `•` `™` `℃` `←` `↑` `→` `↓` `Ω` and `²` `³` `¹`, their `\text…` commands, siunitx's units (`\degree`, `\micro`, `\ohm` and the rest), `\S`, `\dag` and list bullets do render: they are drawn from the math fonts instead, so `µ` comes out as the italic math `μ`. So do `£` `€` `©` `®` `ª` `º`, their `\text…` commands, `\pounds`, `\copyright` and `\$`, built from the Computer Modern text fonts, mostly as older LaTeX releases built them: `€` is a C with a small `=` across it, LaTeX's own stand-in for a font without a euro, and in bold type `£` and `®` stay medium weight. |

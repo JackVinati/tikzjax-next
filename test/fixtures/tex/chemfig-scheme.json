@@ -1,0 +1,4 @@
+{
+  "dataset": { "texPackages": { "chemfig": "" } },
+  "note": "upstream #25 #54. A scheme sets each molecule in a node, so its bonds are lines of a picture in a picture, which were drawn in no colour until 0.4.0 (D51)."
+}

@@ -209,8 +209,11 @@ for (const name of names) {
 	} else if (expectUnsupported) {
 		// A documented boundary. It must still fail CLEANLY — a classified error the user can read,
 		// never a crash and never a silent blank — so the assertion is on the shape of the failure.
-		ok = reply.type === 'error' && !!reply.message;
-		detail = `limit: ${reply.type === 'error' ? reply.message : 'unexpectedly rendered'}`;
+		const wrong = unexpected(reply, meta.reply ?? {});
+		ok = reply.type === 'error' && !!reply.message && wrong.length === 0;
+		detail = `limit: ${reply.type === 'error' ? `${reply.kind}: ${reply.message}` : 'unexpectedly rendered'}`;
+		for (const [field, want, got] of wrong)
+			detail += `\n      ${field}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`;
 	} else if (expectNothing) {
 		// Nothing drawn and nothing for TeX to complain about: the card is the worker's own reading,
 		// and the fixture says what it has to be, under `reply`.

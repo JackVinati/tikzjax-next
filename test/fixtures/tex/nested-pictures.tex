@@ -1,0 +1,20 @@
+\newcommand\raw{\begin{pgfpicture}
+	\pgfpathmoveto{\pgfpointorigin}\pgfpathlineto{\pgfpoint{5mm}{5mm}}\pgfusepath{stroke}
+	\pgfpathcircle{\pgfpoint{5mm}{0mm}}{1mm}\pgfusepath{fill}
+\end{pgfpicture}}
+\begin{tikzpicture}
+\node (a) at (0,0) {\begin{tikzpicture}\draw (0,0) -- (1,1); \node[draw] at (1,0) {in};\end{tikzpicture}};
+\node[draw=red,text=blue] (b) at (3,0) {\tikz\draw (0,0) circle (.4); \raw{} b};
+\draw[->] (a) -- (b) node[midway,above] {\tikz\draw[green,thick] (0,0) circle (.2);};
+\node at (5,0) {{\color{orange}\tikz{\draw (0,0) -- (1,0); \node[draw,purple] at (.5,.5) {\tikz\draw (0,0) circle (.1);};}}};
+\matrix[matrix of nodes,nodes={draw}] at (0,-2) {a & b \\ c & d \\};
+\matrix[red] at (3,-2) {\node[draw]{e}; & \draw (0,0) -- (1,0); \\ \fill circle (.1); & \node[draw=blue]{f}; \\};
+\matrix[fill=yellow,draw=red] at (6,-2) {\fill[draw] circle (.2); & \draw circle (.2); \\};
+\begin{scope}[blue]
+\begin{scope}[on background layer]
+\matrix at (1.5,-3.5) {\fill circle (.2); & \draw circle (.2); \\};
+\end{scope}
+\end{scope}
+\color{teal}
+\matrix at (4.5,-3.5) {\fill circle (.2); & \draw circle (.2); \\};
+\end{tikzpicture}

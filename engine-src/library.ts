@@ -53,6 +53,7 @@
  */
 
 import { tfmData } from '@drgrice1/dvi2html';
+import { giveMetrics } from './metrics';
 import type { ContentOrigin } from './stored-run';
 
 export const pages = 2500;
@@ -135,6 +136,8 @@ let clock = { year: 2026, month: 1, day: 1, minutes: 0 };
 export const setBundledFiles = <T>(map: ReadonlyMap<string, T>, inflateFn: (packed: T) => Uint8Array) => {
 	bundledGz = map;
 	inflate = inflateFn;
+	// dvi2html measures the fonts it does not know with the same files TeX does (./metrics).
+	giveMetrics((font) => resolveBundled(`${font}.tfm`));
 };
 
 export const setLogSink = (fn: ((line: string) => void) | null) => {
@@ -236,11 +239,10 @@ const openSync = (filename: string, mode: 'r' | 'w'): number => {
 		// took the engine down rather than producing an error anyone could read.
 		//
 		// So: built-in first, then the bundle, then not-found. The bundled fallback lets TeX load
-		// the Euler (eufm, eusm) and rsfs metrics, so `\mathfrak` and `\mathscr` compile, and the
-		// failure that follows is dvi2html's readable "Could not find font eufm10" rather than a
-		// dead engine. Drawing them is a separate gap: dvi2html's own table has neither family,
-		// and of their faces only the Euler ones ship — rsfs has metrics and no web font at all
-		// (upstream #55, #84, #113).
+		// the Euler (eufm, eusm) and rsfs metrics, so `\mathfrak` and `\mathscr` compile, and
+		// dvi2html draws them with the same files (./metrics). A font with bundled metrics and no
+		// face, as the TS1 ones are, ends in its readable "Could not find font tcrm1000" rather
+		// than in a dead engine (upstream #55, #84, #113).
 		//
 		// Only to read (change 13). A .tfm opened to write starts empty below, as any other name
 		// does: handed the bundled bytes, which resolveBundled keeps for the worker's life, TeX wrote

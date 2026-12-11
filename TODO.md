@@ -234,12 +234,12 @@ Open contributions: none.
 Full reasoning in `internal/BACKLOG.md`. The short version:
 
 - **The `needs-tex-rebuild` partition is much smaller than it looked.** expl3 runs, so the packages
-  that depend on it are not blocked. What is genuinely blocked is narrower and mostly one thing:
-  `@drgrice1/dvi2html` has a fixed font table covering Computer Modern only, and it is not
-  extensible from outside — which is `\mathfrak` and `\mathscr` (#55 #84). siunitx's unit symbols
-  (#113) were the third, and render since 0.1.5, drawn from the math fonts instead. The `patterns` driver gap (#59) is a missing pattern definition in the DVI, chemfig's
-  `\schemestart` (#25 #54) loses its bonds before any JavaScript runs, and LuaTeX-only packages
-  (#20) stay LuaTeX-only. CJK (#19) and the other scripts the engine has no fonts for are drawn in
+  that depend on it are not blocked, and 0.4.0 lifted most of what was: `\mathfrak` and `\mathscr`
+  (#55 #84, D53), `patterns` (#59, D52), and chemfig's `\schemestart` with every other picture in a
+  picture (#25 #54 #69 #75 #78 #94, D51). siunitx's unit symbols (#113) render since 0.1.5, drawn from
+  the math fonts. What is left needs something new: a place to mark positions, for `\chemmove` and
+  `remember picture` (#9 #70), and masks, for fadings. LuaTeX-only packages (#20) stay LuaTeX-only.
+  CJK (#19) and the other scripts the engine has no fonts for are drawn in
   sans-serif over boxes TeX sets for them, since 0.2.1 (D26).
 - **13 issues close as answered or out of scope** — including Obsidian Publish (#37 #47: Publish
   runs no community plugins; finalize-to-attachment is the answer, and is better for visitors than

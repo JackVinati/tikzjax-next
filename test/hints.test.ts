@@ -71,6 +71,33 @@ describe('missing-file', () => {
 	});
 });
 
+/*
+ * TeX wrote a diagram and dvi2html could not draw it. Until 0.4.0 the worker reported this as a missing
+ * file, with the sentence where the file's name goes, and the card read "The font rsfs10 is not supported
+ * by the SVG converter. is not bundled with this TeX engine."
+ */
+describe('not-drawn', () => {
+	const message = 'The font tcrm1000 is not supported by the SVG converter.';
+
+	it('says what could not be drawn, and nothing about packages', () => {
+		const d = explain(failure({ kind: 'not-drawn', message }), caps());
+
+		expect(d.kind).toBe('not-drawn');
+		expect(d.message).toBe(message);
+		expect(d.hint).toMatch(/TeX finished/);
+		expect(d.hint).not.toMatch(/usepackage|bundled|reported/);
+	});
+
+	it("repeats TeX's own error when there was one, which can be why", () => {
+		const firstError = "LaTeX Error: File `nosuchfont.sty' not found.";
+		const d = explain(failure({ kind: 'not-drawn', message, firstError, line: 0 }), caps());
+
+		expect(d.message).toBe(message);
+		expect(d.hint).toContain(firstError);
+		expect(d.line).toBe(0);
+	});
+});
+
 describe('capacity', () => {
 	it('names the exceeded pool and its limit', () => {
 		const d = explain(

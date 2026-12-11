@@ -106,9 +106,10 @@ mathtools: mathtools.sty                                      LPPL-1.3c
 mh: mhsetup.sty                                               LPPL-1.3c
 amsmath: amsmath.sty amsbsy.sty amsgen.sty amsopn.sty amstext.sty
                                                               LPPL-1.3c
-amsfonts: amsfonts.sty amssymb.sty eufrak.sty, and its .fd files
-                                                              LPPL-1.3c
-  and the metrics of its fonts (eufm, cmex7)                  OFL-1.1
+amsfonts: amsfonts.sty amssymb.sty eucal.sty eufrak.sty euscript.sty, and its
+  .fd files                                                   LPPL-1.3c
+  and the metrics of its fonts (eufb, eufm, eusb, eusm, cmex7)
+                                                              OFL-1.1
   Copyright (C) American Mathematical Society.
 l3kernel, l3backend, l3packages: expl3.sty xparse.sty         LPPL-1.3c
 etoolbox: etoolbox.sty                                        LPPL-1.3c
@@ -120,11 +121,10 @@ standalone: standalone.cls, in the format                     LPPL-1.3
 preview: preview.sty                                          GPL-3.0
 jknappen: mathrsfs.sty and ursfs.fd                           GPL-2.0
   As the files themselves state it: "GNU licence version 2".
-Font metrics only, with no face shipped for them:
-  rsfs (Ralph Smith's Formal Script): rsfs5 rsfs7 rsfs10      free licence
-  ec (TS1 text companion): tcrm0500 tcrm0700 tcrm1000         free licence
-  Both are classified "other-free" on CTAN: https://ctan.org/pkg/rsfs and
-  https://ctan.org/pkg/ec.
+rsfs: the metrics of rsfs5 rsfs7 rsfs10; its faces are below  free licence
+ec: the metrics of tcrm0500 tcrm0700 tcrm1000, the TS1 text
+  companion, with no face shipped for them                    free licence
+  Classified "other-free" on CTAN: https://ctan.org/pkg/ec.
 
 The exact file list and the version of each package are generated from the build
 image rather than maintained by hand: see engine-build/build-engine.sh,
@@ -139,8 +139,9 @@ FONTS  (embedded in styles.css and main.js as WOFF2)
 BaKoMa Fonts Collection                                       BaKoMa licence
   Copyright (C) 1994, 1995, Basil K. Malyshev. All Rights Reserved.
 
-  Every face the plugin ships is one of Basil K. Malyshev's Type 1 conversions
-  of the METAFONT originals, from two packs: BaKoMa-CM (1.1/12-Nov-94) and
+  Every face the plugin ships but the three of rsfs, further down, is one of
+  Basil K. Malyshev's Type 1 conversions of the METAFONT originals, from two
+  packs: BaKoMa-CM (1.1/12-Nov-94) and
   BaKoMa-AMS (1.2/19-Jan-95). The build converts them to WOFF2, which is a
   modification. The BaKoMa licence permits that provided its copyright notice,
   author statement and permission notice, and the location of the original
@@ -163,6 +164,16 @@ BaKoMa Fonts Collection                                       BaKoMa licence
     eufb eufm eurb eurm eusb eusm
   The LaTeX symbol and sans serif fonts, from the LaTeX Project: lasy lasyb
     lcmss lcmssb lcmssi
+
+Ralph Smith's Formal Script                                   free licence
+  https://ctan.org/pkg/rsfs
+
+  rsfs5, rsfs7 and rsfs10, designed by Ralph A. Smith in 1991, whose README
+  says: "You are welcome to use and distribute these files; if you modify them,
+  please change the name but give credit to the original author!" The Type 1
+  conversion is by Taco Hoekwater, 1998, "herewith donated to the public
+  domain". engine-build/rsfs-faces.mjs converts that, as TeX Live has it, to
+  WOFF2, and names the faces "TikZJax Next rsfs5" and so on inside.
 
 
 JAVASCRIPT DEPENDENCIES  (bundled into main.js)

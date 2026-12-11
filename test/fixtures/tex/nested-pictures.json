@@ -1,0 +1,4 @@
+{
+  "dataset": { "tikzLibraries": "matrix,backgrounds" },
+  "note": "Pictures in the text of a node, three deep, and in the cells of a matrix, each with lines in the colour of where it stands: on a layer that is black and not the blue of the scope around it, and after a \\color teal. Until 0.4.0 they were drawn without their lines, and the fills of a matrix black (engine-build/pgf-driver.def, D51)."
+}

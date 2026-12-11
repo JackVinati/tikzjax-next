@@ -4,6 +4,5 @@
       "mathrsfs": ""
     }
   },
-  "note": "upstream #55 #113. KNOWN LIMIT, and a deeper one than \\mathfrak's: TeX loads the metric (rsfs10.tfm is bundled), but dvi2html's built-in table has no rsfs metrics, and no rsfs WOFF2 face ships either. A converter fix alone would not draw it; the face has to be built too.",
-  "expect": "unsupported"
+  "note": "upstream #55 #113. dvi2html has no metrics for rsfs and refused its file, and no face shipped. Since 0.4.0 the engine build makes one from TeX Live's Type 1 fonts (engine-build/rsfs-faces.mjs, D53)."
 }

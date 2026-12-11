@@ -1,0 +1,16 @@
+\pgfdeclarepatternformonly{overlap}{\pgfpointorigin}{\pgfqpoint{20pt}{20pt}}{\pgfqpoint{10pt}{10pt}}{
+	\pgfpathcircle{\pgfqpoint{10pt}{10pt}}{9pt}
+	\pgfusepath{stroke}
+}
+\begin{tikzpicture}
+\draw[pattern=north west lines, pattern color=blue] (0,0) rectangle ++(2,1);
+\draw[pattern=checkerboard light gray] (2.5,0) rectangle ++(2,1);
+\draw[pattern={Lines[angle=30, distance=4pt, line width=1pt]}, pattern color=teal] (5,0) rectangle ++(2,1);
+\draw[pattern=overlap] (7.5,0) rectangle ++(2,1);
+\draw[dashed, very thick, fill opacity=.5, pattern=grid, pattern color=red] (0,-1.5) rectangle ++(2,1);
+\node[draw, pattern=dots] at (3.5,-1) {\tikz\draw[pattern=dots, pattern color=red] (0,0) rectangle (1,.5);};
+\draw[pattern={Stars[points=6, distance=4mm, radius=1.5mm]}] (6,-1) circle (.5);
+\end{tikzpicture}
+\begin{tikzpicture}
+\fill[pattern=dots] (0,0) rectangle (1,1);
+\end{tikzpicture}

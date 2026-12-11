@@ -581,6 +581,24 @@ process.exit(lib.getfilesize(name.length, 0) === -1 ? 0 : 1);
 " || die "web2js's library.js still gives a size for a file that does not exist"
 ok "library.js getfilesize answers -1 for a file that does not exist"
 
+# ---------------------------------------------------------------------------------------------
+# PGF'S DRIVER, which writes what TikZ draws as SVG.
+#
+# web2js has its own, pgfsys-ximera.def, which initex.js has pgf load into the format. It lacks what
+# pgf's driver for dvisvgm does for a picture inside a picture, and for patterns, so the first was
+# drawn without its lines and the second not at all (internal/DECISIONS.md D51, D52).
+# engine-build/pgf-driver.def has both, and takes the place of the other file's \endinput. It was
+# written against the exact file it follows, whose sha256 is below.
+DRIVER_AFTER=6de63aed75fa4131e833c875c3e7449eb834e9f1168e474e8257dc67a489bfa2
+[ -s "$SRC/pgf-driver.def" ] || die "the image has no engine-build/pgf-driver.def — rebuild it (npm run engine:image)"
+echo "$DRIVER_AFTER  web2js/pgfsys-ximera.def" | sha256sum -c --quiet - \
+    || die "web2js/pgfsys-ximera.def is not the file engine-build/pgf-driver.def was written to follow"
+[ "$(grep -c '^\\endinput' web2js/pgfsys-ximera.def)" = 1 ] || die "web2js/pgfsys-ximera.def does not end in one \\endinput"
+sed -i '/^\\endinput/,$d' web2js/pgfsys-ximera.def
+cat "$SRC/pgf-driver.def" >> web2js/pgfsys-ximera.def
+DRIVER_SHA=$(sha256sum "$SRC/pgf-driver.def" | cut -c1-16)
+ok "pgf's driver: web2js's, then engine-build/pgf-driver.def"
+
 # Upstream's optimisation step, checked to be the asyncify one this replaces: if upstream changes how
 # it optimises the engine, that wants reading before it is replaced.
 UPSTREAM_OPT='wasm-opt --asyncify --pass-arg=asyncify-ignore-indirect --pass-arg=asyncify-imports@library.reset,library.getfilesize -O4 out.wasm -o tex.wasm'
@@ -802,6 +820,12 @@ ok "bakoma.zip $(stat -c%s tikzjax/bakoma.zip) bytes"
 
 [ -d tikzjax/dist ] || die "tikzjax/dist was not produced"
 
+# \mathscr's faces, which the BaKoMa archive does not have (internal/DECISIONS.md D53).
+node "$SRC/rsfs-faces.mjs" tikzjax $(kpsewhich rsfs5.pfb rsfs7.pfb rsfs10.pfb) || die "the rsfs faces were not made"
+for size in 5 7 10; do
+    [ -s "tikzjax/dist/fonts/rsfs$size.woff2" ] || die "no face was made for rsfs$size"
+done
+
 # genTexFiles.js only *warns* when kpsewhich cannot resolve a name. Turn that into a failure:
 # a silently absent pgfplots file is the exact bug class this whole build exists to remove.
 WANT=$(node -p "JSON.parse(require('fs').readFileSync('tikzjax/tex_files.json','utf8')).length")
@@ -860,6 +884,7 @@ tex banner       $(tex --version | head -1)
 TEXMFDIST        $(kpsewhich --var-value TEXMFDIST)
 web2js           ${WEB2JS_REF}
 web2js codegen   ${CODEGEN[*]} (engine-build/web2js-codegen, sha256 ${CODEGEN_SHA})
+pgf driver       pgf-driver.def (engine-build, after web2js's pgfsys-ximera.def, sha256 ${DRIVER_SHA})
 wasm-opt         ${WASM_OPT[*]} (binaryen ${BINARYEN}), no asyncify
 tikzjax          ${TIKZJAX_REF}
 memory pages     ${PAGES} ($(( PAGES * 65536 / 1048576 )) MiB)

@@ -78,10 +78,18 @@ export const PACKAGE_REVISIONS: Readonly<Record<string, string>> = {
 	siunitx: '3.6.8',
 };
 
+/** A command or an environment that begins a picture, in LaTeX's spelling or plain TeX's. */
+const PICTURE =
+	String.raw`\\(?:(?:tikz(?:picture|cd|markin)?|circuitikz|chemfig|[Ff]orest|pgfpicture)(?![A-Za-z@])` +
+	String.raw`|begin\s*\{(?:tikzpicture|tikzcd|circuitikz|forest|pgfpicture)\})`;
+/** What gives a command or an environment a meaning. */
+const DEFINITION = String.raw`\\(?:(?:re|provide)?new(?:command|environment)|[gex]?def|DeclareRobustCommand|\w+Document(?:Command|Environment))(?![A-Za-z@])`;
+
 /**
- * What else 0.3.0 draws differently, by what a block has written in it to see it: a few things in
+ * What else a release draws differently, by what a block has written in it to see it: a few things in
  * packages too common to move whole, and most of them drawn wrong before (D47). Each is in the key of
- * the blocks it matches, under its name, so that a name added later moves nobody else's.
+ * the blocks it matches, under its name, so that a name added later moves nobody else's. The first ten
+ * are 0.3.0's, the rest 0.4.0's (D51, D52).
  *
  * The patterns only have to find every such block, not only such blocks: one too many costs it a
  * compile. A block has to match all of a name's, and none of them may look back from everywhere in a
@@ -103,9 +111,9 @@ const REDRAWN: Readonly<Record<string, readonly RegExp[]>> = {
 	// pgf read a number this small as 0.
 	e5: [/\d\.?[eE]-0*5(?!\d)/],
 	// pgfplots fits a line through a column with gaps in it.
-	fit: [/linear regression/],
+	fit: [/linear\s+regression/],
 	// pgfplots draws the layers of an axis in another order.
-	layers: [/set layers/],
+	layers: [/set\s+layers/],
 	// TikZ took a shadow's offset for a length as written, not as worked out.
 	shadow: [/shadow\s+[xy]shift\s*=\s*\{?\s*[a-z(]/],
 	// pgf read what follows a `z` as if the path went on from its end.
@@ -114,6 +122,29 @@ const REDRAWN: Readonly<Record<string, readonly RegExp[]>> = {
 	text: [/\\text(?:super|sub)script|\\=\s*\{?\s*[ij]/],
 	// pgf drew two inputs, however many there were.
 	xor: [/xn?or gate/],
+	// A picture in the text of a node had no lines. Two in one source may be one in the other,
+	nested: [new RegExp(String.raw`${PICTURE}[\s\S]*${PICTURE}`)],
+	// and one in a macro may be used in itself;
+	macro: [new RegExp(String.raw`${DEFINITION}[\s\S]{0,200}?${PICTURE}`)],
+	// chemfig makes some: the molecules of a scheme or a mechanism, and lone pairs.
+	chem: [/\\schemestart|\\hreac|\\[Cc]harge|\\[Ll]ewis/],
+	// So are the cells of a matrix, where any style can draw,
+	matrix: [/(?:^|[^A-Za-z])(?:pgf)?matrix/],
+	// those of a tikzcd and the nodes of a forest, where one has to be asked for,
+	cells: [/\\(?:begin\s*\{)?tikzcd/, /draw|fill|\|\s*\[|cells|nodes|every|usepath/],
+	forest: [/\\(?:begin\s*\{)?[Ff]orest/, /for |\[[^[\]]*,|draw|fill|\\tikz/],
+	// the samples in a legend and where a plot is referred to, the caps of error bars, and what a
+	// spy glass shows.
+	legend: [/legend/],
+	plotref: [/\\addplot/, /\\ref(?![A-Za-z])/],
+	errorbars: [/error\s+(?:bar|mark)/],
+	spy: [/spy/],
+	// A pattern was not drawn at all, nor were the hatched blobs of tikz-feynhand, which are filled
+	// with one.
+	pattern: [/patterns|declarepattern|feynhand/, /pattern\s*=|setfillpattern/],
+	blob: [/N[EW]blob/],
+	// The arrow tips of an animated path were left out: they are kept as patterns are.
+	animation: [/animat/],
 };
 
 /** Everything TeX reads of a block: its source, its preamble, and what its directives load. */
@@ -148,6 +179,14 @@ export function redrawn(i: KeyInputs): string | null {
 	const found = Object.keys(REDRAWN).filter((name) => REDRAWN[name]?.every((sign) => sign.test(text)));
 	return found.length ? `redrawn ${found.join(', ')}` : null;
 }
+
+/**
+ * Whether a release since 0.2.0 draws the block differently than the ones before it, by what is in its
+ * key. The previous plugin's drawings have every fault those releases fixed, and in its own cache they
+ * are found by the source alone: shown there, one would come back for good under the new key.
+ */
+export const drawnAnew = (i: KeyInputs): boolean =>
+	packageRevisions(i) !== null || redrawn(i) !== null || usesUnicodeBridge(i);
 
 /**
  * A field of the key of a block whose TeX input has a character the Unicode bridge declares, and

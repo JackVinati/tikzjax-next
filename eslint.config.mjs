@@ -63,6 +63,8 @@ export default tseslint.config(
 			// Our copies of three files of web2js's compiler, which runs in the engine image and not in
 			// the plugin; kept in web2js's style so they diff against the files they replace.
 			'engine-build/web2js-codegen/**',
+			// Makes three of the fonts, in the same image.
+			'engine-build/rsfs-faces.mjs',
 		],
 	},
 

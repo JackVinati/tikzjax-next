@@ -187,7 +187,8 @@ RUN set -eu; \
     [ "$(node -p "require('/opt/binaryen/node_modules/binaryen/package.json').version")" = "${BINARYEN_VERSION}" ]; \
     node /opt/binaryen/node_modules/binaryen/bin/wasm-opt --version
 
-COPY pins.env tex-files.extra.json tex-files.collected.json build-engine.sh collect-tex-files.sh /opt/engine-build/
+COPY pins.env tex-files.extra.json tex-files.collected.json build-engine.sh collect-tex-files.sh \
+     pgf-driver.def rsfs-faces.mjs /opt/engine-build/
 # Our replacements for three files of web2js's compiler, which build-engine.sh puts in place of
 # web2js's own after checking those are the ones they were written against (D27).
 COPY web2js-codegen/ /opt/engine-build/web2js-codegen/

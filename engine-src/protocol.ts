@@ -16,6 +16,7 @@ export type TexErrorKind =
 	| 'missing-file' //   a \usepackage or \input names something not in the bundle
 	| 'capacity' //       TeX capacity exceeded
 	| 'empty-output' //   TeX finished but wrote no DVI, or the DVI produced no SVG
+	| 'not-drawn' //      TeX wrote a DVI and dvi2html could not draw it: a font it does not know
 	| 'timeout' //        the master gave up; the worker is terminated, never reused
 	| 'aborted' //        the block went away before the job started; never surfaced to the user
 	| 'engine-unavailable'; //  the worker failed to boot at all

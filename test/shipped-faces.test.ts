@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
+import { DRAWN_FROM_BUNDLE } from '../engine-src/metrics';
 
 /*
- * What the committed engine ships for the fonts that do not render, pinned so that the fixture
- * notes, the comments and the README stay true of it. They once said "the fonts and their metrics
- * ship" for \mathfrak, \mathscr and siunitx alike, and two of the three faces do not exist: what
- * needs fixing differs with that. A rebuild that changes any of this fails here, and the notes
- * have to change with it.
+ * What the committed engine ships for the fonts dvi2html has no metrics for, pinned so that the
+ * fixture notes, the comments and the README stay true of it. A font is drawn when both its metrics
+ * and its face are there and engine-src/metrics.ts names it, and refused by name otherwise. A rebuild
+ * that changes any of this fails here, and the notes have to change with it.
  */
 
 // Vite's glob, not node:fs, as in preflight.test.ts: only the file NAMES are used.
@@ -22,18 +22,26 @@ describe('the font faces the engine ships', () => {
 		expect(FACES.has('cmr10')).toBe(true);
 	});
 
-	it('ships the Euler face for \\mathfrak, so only the converter stands in its way', () => {
-		expect(METRICS.has('eufm10')).toBe(true);
-		expect(FACES.has('eufm10')).toBe(true);
-	});
+	// \mathfrak and its bold, the Euler script and its bold, and \mathscr, in the three sizes of each.
+	it.each(['eufm', 'eufb', 'eusm', 'eusb', 'rsfs'])(
+		'has %s whole: metrics, face and leave to use them',
+		(font) => {
+			for (const size of ['5', '7', '10']) {
+				expect(METRICS.has(`${font}${size}`), `${font}${size}.tfm`).toBe(true);
+				expect(FACES.has(`${font}${size}`), `${font}${size}.woff2`).toBe(true);
+				expect(DRAWN_FROM_BUNDLE.test(`${font}${size}`), font + size).toBe(true);
+			}
+		},
+	);
 
-	it('ships no rsfs face for \\mathscr, so it needs one built as well as a converter fix', () => {
-		expect(METRICS.has('rsfs10')).toBe(true);
-		for (const size of ['5', '7', '10']) expect(FACES.has(`rsfs${size}`)).toBe(false);
+	it('lets dvi2html measure no font with bundled metrics that has no face', () => {
+		for (const font of METRICS)
+			if (DRAWN_FROM_BUNDLE.test(font)) expect(FACES.has(font), font).toBe(true);
 	});
 
 	it('ships no TS1 face, which is why the worker draws TS1 symbols from Computer Modern', () => {
 		expect(METRICS.has('tcrm1000')).toBe(true);
+		expect(DRAWN_FROM_BUNDLE.test('tcrm1000')).toBe(false);
 		expect([...FACES].filter((face) => face.startsWith('tc'))).toEqual([]);
 		// What engine-src/ts1-shim.ts draws them with, measured on the ts1-symbols fixture, and on
 		// ts1-currency the £ of the upright italic and the italic.

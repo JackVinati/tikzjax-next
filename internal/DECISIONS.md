@@ -4666,6 +4666,112 @@ the 37 test diagrams of D27: 1,798 and 1,947 ms from the start, 719 and 748 from
 1.27 with a dictionary of 16 KB shared among them, which deflate allows for. There are 0.2 MB to grow
 into before that. `npm run build` refuses a main.js of 5,000,000 bytes, so that no release can have one.
 
+## D51 — A picture inside a picture, and a driver of our own
+
+**Date of record: 2026-12-11.** `BACKLOG.md` said of chemfig's `\schemestart` (#25 #54) that the bonds
+are already missing in the DVI, because someone had opened one in TeXShop. They are in the DVI, and in
+the SVG: under a `<g stroke="none">`, with no colour of their own.
+
+TikZ sets the text of a node with pgf's box mode on, in which a colour is written for fills alone, and
+web2js's driver puts the text in that `<g>`, since an SVG text with a stroke comes out fat. A picture in
+the text began as any other, so its lines had no colour. Not chemfig's alone: every `\tikz` in a node, the
+cells of a matrix and so of a `tikzcd`, each node of a `forest`, which makes it in a picture of its own,
+the samples in a plot's legend, the caps of its error bars, and what the spy library enlarges. `for
+tree={draw}` has drawn no frames since the first release, and nobody had said so, here or upstream.
+
+`engine-build/pgf-driver.def` turns box mode off where a picture begins in another, as pgf's own driver
+for dvisvgm does, and the colours every `\pgfpicture` sets first are written whole. The file takes the
+place of the `\endinput` of web2js's driver, which the build checks by its sum. A picture at the outermost
+level is written as it was, to the byte.
+
+Two kinds of box go into a picture without being text, and had gone the way of text: black fills, no
+lines. A matrix's, whose cells are pictures pgf sets no colour in, because in a PDF they draw with what the
+matrix is drawn with; and a node kept to be placed later, which is how forest places each of its own. Both
+go in as they are now, and inherit the colours, the pattern and the rest of where they stand.
+
+The first version wrote the colours into every cell instead, out of pgf's own record of the last one set.
+It passed every test here, and a review found `\color{red}` and the background layer, where that record is
+not what the SVG has.
+
+**Judged against pdfLaTeX**, which the engine image has, with the same packages: some thirty diagrams of
+pictures in nodes, matrices, `tikzcd`, `forest`, circuits, plots, shadings, saved boxes, three pictures
+deep, each colour given every way TikZ has. They agree, but for `\matrix[draw=red, nodes={draw}]`, where
+pdfLaTeX draws the first frame of each row red and the rest black; here they are all red.
+
+**The key.** What changes cannot be told by a package's name, so it is in `REDRAWN` (D47). The first list
+was made by thinking, and had half of what is there. The 5,665 examples of D47, drawn with 0.3.0 and with
+this and painted in Chromium, gave error bars, the spy library and chemfig's lone pairs: none that drew
+before stopped, 4,387 have the same SVG to the byte, 500 have another, and 185 look different, all of which
+the list finds, with some 740 that look the same and compile once for nothing. A review then found what a
+manual does not show: in a matrix any style can draw, `nodes={state}` as well as `draw`, so a matrix is one
+of these whatever is in it; a macro with a picture in it can be used in itself.
+
+It also found that a moved key asked the previous plugin's cache, which answers by the source alone, and
+has the same drawings without their lines: shown, and stored under the new key for good. Whatever a key has
+moved for since 0.2.0 is not looked up there any more (`drawnAnew`).
+
+`REVISION.json` took a changed output only under a new version of a package or a new `OUTPUT_REVISION`.
+Neither fits here, nor for the `tikzcd`s and plots whose SVG has two groups fewer and looks the same, so
+`--record` has an `--accept` for fixtures someone has looked at.
+
+## D52 — Patterns
+
+**Date of record: 2026-12-11.** #59. pgf's SVG code writes the path, and a reference to the pattern, and
+leaves the definition to two commands of the driver, which web2js's does not have.
+
+With those two, and pgf's own definition, the twelve patterns of `patterns` came out, and of those of
+`patterns.meta` a quarter. A pattern is declared with a box of its own, and pgf's definition draws its
+code in a tile that begins at the origin, whatever the box is; `patterns.meta` puts every box around the
+origin. And a box may be larger than the step from tile to tile. In a PDF neighbours then overlap, which
+is how a sloping line gets its corners; an SVG tile draws nothing outside itself. So the driver has its
+own definition: the tile begins where the box does, and has the code once for each neighbour whose box
+reaches into it, cut to the box if it is not the size of the step.
+
+Found by looking: with `x` and `y` on a `<pattern>` the browser moves the tile and what is drawn in it, so
+the place of the tile is in `patternTransform`. And the code has to start from PDF's graphics state, or a
+dashed path has a pattern of dashed lines.
+
+Every picture at the outermost level ends with the definitions of all the patterns used so far. They went
+where a pattern was first used, until a review drew a forest: it keeps the node and throws away the picture
+it drew it in, with the definition. The same happens to a box that is measured and not used, and in a scope
+that is hidden the definition was hidden too.
+
+**In a PDF** Chromium makes a bitmap of every `<pattern>`, 72 dots to the inch, whatever is in it, so fine
+hatching came out as a grey blur beside sharp lines, and 200 hatched squares as 13 MB. In an export the
+plugin draws the pattern's paths itself, repeated over the shape and clipped to it (`src/svg/patterns.ts`):
+all the copies of a path are one path, so it is small, and lines meet without a seam. A note exported by
+Obsidian 1.14.4 has no bitmap in it and is 95 KB with nine patterned shapes. A diagram copied, saved or
+finalized is drawn the same way, for an `<img>` of it prints as badly and not every program draws patterns.
+On screen the `<pattern>` stays. A shape that would take more than 60,000 tiles, or 4,000 in a file, keeps it
+too.
+
+White in a pattern's own code was drawn in ink: its class was found only inside the figure, and what is
+reached through a `<use>` does not see the figure from there.
+
+`checkerboard light gray` is black and grey. So it is in a PDF: the line with its colour is commented out
+in pgf.
+
+## D53 — \mathfrak, \mathscr and the Euler script
+
+**Date of record: 2026-12-11.** #55 #84. dvi2html has the metrics of 112 fonts in a table, and threw for
+any other. The Euler faces have always been among the plugin's, and TeX reads their metrics from the
+engine's files, so it takes the same ones now, through `engine-src/metrics.ts`: for the fonts with a face,
+by name. One without, as TS1's, would be drawn in whatever the reader has, and goes on being refused. The
+card for that never made sense: the worker called it a missing file, with the sentence for the file's name.
+It is a kind of its own now, `not-drawn`.
+
+It also refused rsfs outright, "Bad TFM file", over a header of two words where it expects eighteen, and
+read a seventh font parameter past the end of a file that has six. Both are patched
+(`scripts/dvi2html-patch.mjs`).
+
+rsfs had no face. TeX Live has it as Type 1, by Taco Hoekwater, who put his conversion in the public
+domain; the design is Ralph Smith's, free to use and distribute, under another name if modified, with
+credit. `engine-build/rsfs-faces.mjs` reads the outlines and has the library that makes the other faces
+write them, 9 KB each. Their family in CSS is `rsfs10`, which is what dvi2html writes; the name inside is
+ours.
+
+`\EuScript`, and the bold of both, cost eleven small files, since their faces ship already.
+
 ---
 
 ## Open, still needing a human

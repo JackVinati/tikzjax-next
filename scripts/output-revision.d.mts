@@ -36,6 +36,7 @@ export declare function compare(
 export declare function record(
 	root: string,
 	engine: string,
+	accepted?: string[],
 ): { written: boolean; refused: string[]; changed: string[]; added: string[]; gone: string[] };
 
 export declare function bumpAdvice(changed: string[]): string;

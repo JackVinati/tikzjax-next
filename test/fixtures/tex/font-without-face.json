@@ -1,0 +1,8 @@
+{
+  "note": "KNOWN LIMIT: a character of a font that TeX has metrics for and the plugin no face, here TS1's. dvi2html refuses it by name, and the error card says which font. The TS1 symbols people use are drawn from other fonts (engine-src/ts1-shim.ts).",
+  "expect": "unsupported",
+  "reply": {
+    "kind": "not-drawn",
+    "message": "The font tcrm1000 is not supported by the SVG converter."
+  }
+}

@@ -1,10 +1,10 @@
 import type { App, MarkdownPostProcessorContext } from 'obsidian';
-import type { BakedOptions, BlockOptions, ColorMode, TexHost, TexResult } from '../types';
+import type { BakedOptions, BlockOptions, ColorMode, KeyInputs, TexHost, TexResult } from '../types';
 import { normalizeSource } from '../source/normalize';
 import { legacyTidyTikzSource } from '../source/legacy-tidy';
 import { parseDirectives } from '../source/directives';
 import { preflight } from '../source/preflight';
-import { deriveKey, OUTPUT_REVISION } from '../cache/key';
+import { deriveKey, drawnAnew, OUTPUT_REVISION } from '../cache/key';
 import { isExportContext } from '../platform/context';
 import { artifactRevision, type TikzSettings } from '../settings/schema';
 import { TikzBlock, type BlockDeps, type BlockOutcome, type TexJobSpec } from './render-child';
@@ -419,7 +419,7 @@ function buildSpec(
 			: normalizeSource(parsed.body);
 
 	const svgo = parsed.svgo ?? settings.svgo;
-	const key = deriveKey({
+	const inputs: KeyInputs = {
 		normalizedSource: normalized,
 		baked: options.baked,
 		outputRevision: OUTPUT_REVISION,
@@ -429,14 +429,14 @@ function buildSpec(
 			fast: options.fast,
 			svgo,
 		},
-	});
+	};
 
 	const timeoutMs = isExport
 		? budgets.exportBlockTimeoutMs
 		: (options.presentation.timeoutMs ?? budgets.timeoutMs);
 
 	return {
-		key,
+		key: deriveKey(inputs),
 		source: normalized,
 		options,
 		svgo,
@@ -449,7 +449,7 @@ function buildSpec(
 			...(options.baked.twoPass ? { twoPass: true } : {}),
 		},
 		preambleLines: resolved?.lines ?? [],
-		legacySource: legacySourceFor(parsed.body, options.baked, settings),
+		legacySource: drawnAnew(inputs) ? null : legacySourceFor(parsed.body, options.baked, settings),
 		timeoutMs,
 		isExport,
 		// Each is bounded some other way: an export by its total budget, a warm run by its Stop.
@@ -475,7 +475,8 @@ function preambleFor(baked: BakedOptions): string {
  * The L3 gate, stated precisely (internal/DESIGN.md §8.3).
  *
  * A legacy record was produced by the OLD engine with NO user preamble at all, so it is only a
- * valid answer for a block that still has none. Returning the source here is what allows the
+ * valid answer for a block that still has none, and only where this engine draws the same
+ * (`drawnAnew`, which the caller asks first). Returning the source here is what allows the
  * read-through; returning null is what keeps it honest.
  *
  * `border` defaulting to `null` is what keeps this window open at all: injecting

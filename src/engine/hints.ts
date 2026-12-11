@@ -103,6 +103,8 @@ const PROVIDERS: ReadonlyArray<readonly [string, string]> = [
 	['\\Forest', 'forest'],
 	['\\tcbox', 'tcolorbox'],
 	['\\mathscr', 'mathrsfs'],
+	['\\mathfrak', 'amssymb'],
+	['\\EuScript', 'euscript'],
 	['\\qw', 'quantikz'],
 ];
 
@@ -423,6 +425,18 @@ export function explain(error: TexFailure, caps: EngineCapabilities): Diagnostic
 
 		case 'tex-error':
 			return texError(error, caps);
+
+		case 'not-drawn': {
+			const first = withoutBang(error.firstError?.trim() ?? '');
+			return {
+				kind: 'not-drawn',
+				message: error.message.trim() || 'The diagram could not be turned into SVG.',
+				line: error.line,
+				hint:
+					'TeX finished the diagram, and the plugin could not draw what it wrote. A font named here is one that a symbol or a package asked for: leave that out, or write it another way.' +
+					(first ? ` TeX had also reported an error, which may be why: ${first}` : ''),
+			};
+		}
 
 		case 'empty-output':
 			return {

@@ -1,0 +1,11 @@
+{
+  "dataset": {
+    "texPackages": {
+      "amsmath": "",
+      "amssymb": "",
+      "mathrsfs": "",
+      "euscript": ""
+    }
+  },
+  "note": "Every letter of the formal script, the Euler script and the Fraktur, the bold of the last two, and scripts of scripts, for the fonts' three sizes each (D53)."
+}

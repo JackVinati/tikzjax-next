@@ -3,6 +3,9 @@
  *
  *   node scripts/output-revision.mjs            say whether test/fixtures/golden/REVISION.json holds
  *   node scripts/output-revision.mjs --record   write it, under the rules below
+ *   node scripts/output-revision.mjs --record --accept tikz-cd,patterns
+ *                                               the same, for fixtures whose output changed and whose
+ *                                               cached diagrams need no other key than they have
  *
  * The cache key holds OUTPUT_REVISION (src/cache/key.ts), what the engine draws, instead of
  * ENGINE_ID, which build of it drew it. REVISION.json says what that revision stands for: the
@@ -15,6 +18,10 @@
  *
  * PACKAGE_REVISIONS (src/cache/key.ts) is in the key of the blocks that name one of its packages, so
  * a fixture that names one may change under a new version of it, with OUTPUT_REVISION where it is.
+ *
+ * --accept is for the two changes this cannot tell by itself, so look at each fixture first: an SVG
+ * written another way that draws the same, and a drawing that changed whose blocks an entry of REDRAWN
+ * (src/cache/key.ts) finds (internal/DECISIONS.md D51).
  *
  * --record writes what the corpus and the worker are now, and refuses to write a changed output
  * under the revision it was recorded with: that is exactly the change the revision exists to
@@ -104,9 +111,10 @@ export function compare(record, outputs) {
 /**
  * Write REVISION.json for the corpus as it is and the worker `engine`, unless an output changed
  * under the revisions it was recorded with: OUTPUT_REVISION, and that of a package the fixture
- * names. Says what it did; `refused` lists the fixtures that kept it from writing.
+ * names. `accepted` are the fixtures --accept named. Says what it did; `refused` lists the fixtures
+ * that kept it from writing.
  */
-export function record(root, engine) {
+export function record(root, engine, accepted = []) {
 	const revision = outputRevision(root);
 	const previous = readRecord(root);
 	const outputs = goldenOutputs(root);
@@ -114,7 +122,9 @@ export function record(root, engine) {
 	const moved = previous === null || previous.revision !== revision;
 	const packages = packageRevisions(root);
 	const stale = diff.changed.filter(
-		(name) => !packagesNamed(root, name, packages).some((p) => previous?.packages?.[p] !== packages[p]),
+		(name) =>
+			!accepted.includes(name) &&
+			!packagesNamed(root, name, packages).some((p) => previous?.packages?.[p] !== packages[p]),
 	);
 
 	if (!moved && stale.length > 0) return { written: false, refused: stale, ...diff };
@@ -130,10 +140,11 @@ export function bumpAdvice(changed) {
 	return (
 		`The golden output of ${changed.join(', ')} changed under OUTPUT_REVISION, which would serve ` +
 		'every user the diagrams they cached before it. If it is a package that draws differently, put ' +
-		'its version in PACKAGE_REVISIONS in src/cache/key.ts; if it is more than that, move ' +
-		'OUTPUT_REVISION there (the sha256 of the new worker is the convention). Then run node ' +
-		'scripts/output-revision.mjs --record, and say in the CHANGELOG which cached diagrams compile ' +
-		'once more.'
+		'its version in PACKAGE_REVISIONS in src/cache/key.ts; if what a block has written in it tells ' +
+		'that it draws differently, add that to REDRAWN there; if it is more than that, move ' +
+		'OUTPUT_REVISION (the sha256 of the new worker is the convention). Then run node ' +
+		'scripts/output-revision.mjs --record, with --accept and the names of the fixtures that REDRAWN ' +
+		'finds or that draw the same, and say in the CHANGELOG which cached diagrams compile once more.'
 	);
 }
 
@@ -143,15 +154,16 @@ export function bumpAdvice(changed) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
 	const root = fileURLToPath(new URL('..', import.meta.url));
 	const args = process.argv.slice(2);
-	if (args.some((a) => a !== '--record')) {
-		console.error('usage: node scripts/output-revision.mjs [--record]');
+	const accepted = args[1] === '--accept' ? (args[2] ?? '').split(',') : [];
+	if (args.length > 0 && !(args[0] === '--record' && args.length === (accepted.length ? 3 : 1))) {
+		console.error('usage: node scripts/output-revision.mjs [--record [--accept FIXTURE,FIXTURE...]]');
 		process.exit(2);
 	}
 	const { buildWorker } = await import('./engine-assets.mjs');
 	const { engineId } = await buildWorker(root);
 
 	if (args.includes('--record')) {
-		const result = record(root, engineId);
+		const result = record(root, engineId, accepted);
 		if (!result.written) {
 			console.error(bumpAdvice(result.refused));
 			process.exit(1);

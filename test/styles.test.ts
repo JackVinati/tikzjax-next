@@ -78,6 +78,9 @@ describe('colour modes in base.css', () => {
 		expect(declarationsOf('.tikzjax-zoom-surface svg .tz-paper-stroke').get('stroke')).toBe(
 			'var(--tikz-paper)',
 		);
+		// With nothing before them, for the white in a pattern, which is drawn through a <use>.
+		expect(declarationsOf('.tz-paper-fill').get('fill')).toBe('var(--tikz-paper)');
+		expect(declarationsOf('.tz-paper-stroke').get('stroke')).toBe('var(--tikz-paper)');
 	});
 
 	it('inverts only in a dark theme, over that black on white', () => {

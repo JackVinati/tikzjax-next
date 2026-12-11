@@ -6,9 +6,10 @@ tex banner       TeX 3.141592653 (TeX Live 2026)
 TEXMFDIST        /usr/local/texlive/tl/texmf-dist
 web2js           0114ef5905dc387b70e72c654bcedd3b52b29fad
 web2js codegen   function-declaration.js function-evaluation.js memory.js (engine-build/web2js-codegen, sha256 443f3a3b1d4d6231)
+pgf driver       pgf-driver.def (engine-build, after web2js's pgfsys-ximera.def, sha256 46c81d85e4341673)
 wasm-opt         --mvp-features -O4 (binaryen 132.0.0), no asyncify
 tikzjax          461ac15f1c63351392115c4262d8179bc9922404
 memory pages     2500 (156 MiB)
 hash_prime       131071 (hash_size 600000)
-tex_files        252
+tex_files        264
 node             v26.15.0

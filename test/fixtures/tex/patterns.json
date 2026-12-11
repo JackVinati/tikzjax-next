@@ -1,4 +1,4 @@
 {
   "dataset": { "tikzLibraries": "patterns" },
-  "note": "upstream #59 — library loads but the pgfsys driver may emit no <pattern>."
+  "note": "upstream #59. The library loaded and nothing was filled until 0.4.0: web2js's driver writes a reference to the pattern and never the pattern (D52)."
 }

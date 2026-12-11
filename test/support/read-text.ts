@@ -25,6 +25,7 @@ export function readText(path: string): string {
 			'.js': 'text',
 			'.mjs': 'text',
 			'.json': 'text',
+			'.def': 'text',
 			'': 'text',
 		},
 		bundle: false,

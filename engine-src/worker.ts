@@ -1222,8 +1222,8 @@ const runPass = async (job: string, spent: RenderTimings, plan?: PassPlan): Prom
 		// Very different things land here, and telling them apart is the difference between a
 		// useful message and a shrug:
 		//   - readFileSync throws when TeX never wrote a DVI at all;
-		//   - dvi2html throws when the DVI names a font its built-in metric table does not carry
-		//     (eufm10, rsfs10, tcrm1000 ...), which is a SUCCESSFUL TeX run we cannot draw.
+		//   - dvi2html throws when the DVI names a font it has no metrics for (tcrm1000, see
+		//     ./metrics), which is a SUCCESSFUL TeX run we cannot draw.
 		//     See ./convert-error for what the user is told;
 		//   - TeX itself is cut off by the stack it runs on. Each level of an expansion, or of a box
 		//     inside a box, is a few calls deeper in the engine, and something that nests itself a
@@ -1501,7 +1501,7 @@ async function render(
 		return done({
 			type: 'error',
 			id,
-			kind: 'missing-file',
+			kind: 'not-drawn',
 			message: describeConvertError(reported.convertError),
 			firstError: diagnostics.firstError,
 			line: diagnostics.line,

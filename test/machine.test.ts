@@ -570,7 +570,14 @@ function mulberry32(seed: number): () => number {
 }
 
 const PRIORITIES: Priority[] = [0, 1, 2, 3];
-const ERROR_KINDS = ['tex-error', 'missing-file', 'capacity', 'empty-output', 'engine-unavailable'] as const;
+const ERROR_KINDS = [
+	'tex-error',
+	'missing-file',
+	'capacity',
+	'empty-output',
+	'not-drawn',
+	'engine-unavailable',
+] as const;
 const LAZY = ['on', 'off', 'manual'] as const;
 
 /** Every event, including the ones that make no sense where they land. That is the point. */
