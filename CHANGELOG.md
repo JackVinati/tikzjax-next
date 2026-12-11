@@ -3,7 +3,7 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
-## 0.3.0-beta.1 — 2026-12-11
+## 0.3.0 — 2026-12-11
 
 Some diagrams are compiled once more after the update, the next time they are shown:
 
@@ -17,10 +17,12 @@ Some diagrams are compiled once more after the update, the next time they are sh
 
 The others come from the cache as before.
 
-- TeX Live 2026, where it was TeX Live 2023: LaTeX of November 2026, pgf and TikZ 3.1.12, pgfplots
-  1.18.3, circuitikz 1.8.7, chemfig 1.84, siunitx 3.6.8, amsmath 2.18 and mathtools 1.32. I drew the
-  examples of the packages' own manuals with both, 5,665 of them: every one that drew before still
-  does, 128 more do now, and those of pgf and pgfplots look the same.
+- Every library in the plugin is up to date. The packages and the TikZ and pgfplots libraries are the
+  ones TeX Live 2026 had on 9 December 2026, where they were TeX Live 2023's: LaTeX of November 2026,
+  pgf and TikZ 3.1.12, pgfplots 1.18.3, circuitikz 1.8.7, chemfig 1.84, siunitx 3.6.8, amsmath 2.18,
+  mathtools 1.32 and the rest. The JavaScript libraries in `main.js` are at their latest release too.
+- I drew the examples of the packages' own manuals with the old engine and the new one, 5,665 of them:
+  every one that drew before still does, 128 more do now, and those of pgf and pgfplots look the same.
 - Some things are drawn right that were not: an xor gate with three inputs, an icon pasted from
   Inkscape with `svg.path` after its first closed shape, a function with a factor such as `2e-5`, which
   came out as a flat line.
@@ -43,10 +45,13 @@ The others come from the cache as before.
 - `main.js` is 4.8 MB, where it was 10.4 MB, so Obsidian Sync Standard copies it: that plan does not
   copy a file over 5 MB, and left other devices with the new version's number and the old version's
   code. What went is hyphenation patterns for Greek, which nothing in the plugin could use, and the
-  rest of TeX's memory is packed in an order that compresses to 60%. The engine starts in 60 ms in
-  Chromium on a desktop, where it took 81, and in 140 where it took 89 without a JIT, as under iOS
-  Lockdown Mode. On my iPhone, with the JIT, it starts in 39 ms where it took 54.
-- TeX takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one.
+  rest of TeX's memory is packed in an order that compresses to 60%. The engine starts in 33 ms in
+  Chromium on a desktop, where it took 48, and on my iPhone in 39 where it took 54. Without
+  JavaScript's JIT, which iOS Lockdown Mode turns off, it starts later: 70 ms on the desktop, where it
+  took 54.
+- The first diagram with a given preamble takes up to 4 ms more if it is small, and up to 12% more if
+  it loads packages, as the newer ones are larger. The ones after it, which start from the saved
+  preamble, take about as long as before.
 
 ## 0.2.7 — 2026-12-10
 

@@ -4649,7 +4649,13 @@ page list, which points at itself, and that comparison is what found it.
 desktop of D14: 81 ms with 0.2.7, 57 before this, 60 with it. JavaScript without a JIT, as Lockdown Mode
 leaves it, 7 starts: 89, 56 and 140 ms. The first version took 310 there. It kept two more arrays in
 planes of bytes, for 31 KB, marked each word it passed to know where a list ended, and read four bytes a
-link; now the end is written down, and most links are a byte. No phone has run it yet.
+link; now the end is written down, and most links are a byte.
+
+Measured again for the release, on 2026-12-11, in headless Chromium 160, each start the first of a fresh
+browser, 14 of them: 48 ms with 0.2.7 and 33 with this, and 54 and 70 without a JIT in JavaScript. Those
+are the figures published; the ones above came from one page that started the builds in turn. An iPhone
+16 Pro, one reading each, with the JIT: 54 and 39. TeX, in the same browsers, the fastest of seven runs over
+the 37 test diagrams of D27: 1,798 and 1,947 ms from the start, 719 and 748 from a saved preamble.
 
 **Left for when it is needed**: the TeX files, 1.37 MB gzipped one by one so that each opens alone, take
 1.27 with a dictionary of 16 KB shared among them, which deflate allows for. There are 0.2 MB to grow

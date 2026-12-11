@@ -7,8 +7,8 @@ else to install, nothing is uploaded and nothing is fetched. It works offline, o
 and iPad, and needs Obsidian 1.7.2 or later.
 
 It is a fork of [artisticat1/obsidian-tikzjax](https://github.com/artisticat1/obsidian-tikzjax),
-which had not been updated since 2022. Version 0.3.0 brings the packages of TeX Live 2026, and
-`main.js` small enough for Obsidian Sync Standard to copy. A new diagram goes to the engine as soon as
+which had not been updated since 2022. Version 0.3.0 brings every package and library up to TeX Live
+2026, and `main.js` small enough for Obsidian Sync Standard to copy. A new diagram goes to the engine as soon as
 it comes into view, and skips a preamble an earlier diagram has already compiled. Labels in Chinese,
 Greek, Cyrillic and other scripts are drawn as well.
 
@@ -39,16 +39,102 @@ Five of the plugin's test diagrams, as 0.3.0 draws them.
 
 ## 0.3.0
 
-- **TeX Live 2026**, where it was TeX Live 2023: LaTeX of November 2026, pgf and TikZ 3.1.12,
-  pgfplots 1.18.3, circuitikz 1.8.7, chemfig 1.84 and siunitx 3.6.8. I drew 5,665 examples from the
-  packages' own manuals with both. Every one of the 4,031 that drew without an error still does, and
-  128 more do now.
-- **`main.js` is 4.8 MB**, where it was 10.4 MB. Obsidian Sync Standard copies files of up to 5 MB, so
-  it can now bring the plugin to your other devices.
-- **The engine starts in 60 ms** where 0.2.7's took 81, in headless Chromium on my desktop; without a
-  JIT, as under iOS Lockdown Mode, a start there goes from 89 to 140 ms. On my iPhone, with the JIT, it
-  went from 54 ms to 39, one reading each, on 11 December 2026. TeX itself takes 2 or 3 ms more for a
-  small diagram, and 1 to 8% more for a large one.
+**Every library in the plugin is up to date.** LaTeX, pgf and TikZ, pgfplots, circuitikz, chemfig,
+siunitx, the other packages and the hundred TikZ and pgfplots libraries are all the ones TeX Live 2026
+had on 9 December 2026, where they were TeX Live 2023's. The JavaScript libraries in `main.js` are at
+their latest release too.
+
+| Package | 0.2.7 | 0.3.0 |
+| --- | --- | --- |
+| pgf/TikZ | 3.1.10 | 3.1.12 |
+| pgfplots, pgfplotstable | 1.18.1 | 1.18.3 |
+| circuitikz | 1.6.6 | 1.8.7 |
+| chemfig | 1.66 | 1.84 |
+| siunitx | 3.3.10 | 3.6.8 |
+| mathtools | 1.29 | 1.32 |
+| amsmath | 2.17o | 2.18e |
+| expl3 | 2024-01-22 | 2026-12-02 |
+
+tikz-cd, forest, hf-tikz and xargs have the same version as before, because there is no newer one. The
+full list is under [What is bundled](#what-is-bundled).
+
+I drew 5,665 examples from the packages' own manuals with both versions. Every one of the 4,031 that
+drew without an error still does, and 128 more do now.
+
+`main.js` is 4.8 MB, where it was 10.4 MB. Obsidian Sync Standard copies files of up to 5 MB, so it can
+now bring the plugin to your other devices.
+
+**Times**, in milliseconds:
+
+| | Desktop, 0.2.7 | Desktop, 0.3.0 | iPhone, 0.2.7 | iPhone, 0.3.0 |
+| --- | ---: | ---: | ---: | ---: |
+| Engine start | 48 | 33 | 54 | 39 |
+| pgfplots, from the start | 187 | 192 | 242 | 228 |
+| pgfplotstable, from the start | 151 | 159 | 181 | 180 |
+| circuitikz, saved preamble | 62 | 64 | 60 | 64 |
+| pgfplots, saved preamble | 73 | 73 | 71 | 73 |
+| pgfplotstable, saved preamble | 32 | 33 | 36 | 37 |
+
+The engine starts about 30% sooner. The newer packages are a little larger, so the first diagram with a
+given preamble takes up to 4 ms more if it is small, and up to 12% more if it loads packages: over 37
+test diagrams, TeX took 1,947 ms where it took 1,798. The diagrams after it start from the saved preamble
+and take about as long as before, 748 ms for the same 37 where they took 719.
+
+The desktop is my Windows one, with both engines as released in headless Chromium 160, the browser
+engine of Obsidian's desktop app: seven runs, each in a fresh browser, the fastest for a diagram and the
+median for the engine's start. The iPhone is my iPhone 16 Pro with Obsidian 1.15.1, on 11 December 2026:
+one reading each from the diagnostics view, of other diagrams than the desktop's. Without JavaScript's
+JIT, which iOS Lockdown Mode turns off, the engine starts later than before, on the desktop in 70 ms where
+it took 54.
+
+<details>
+<summary>All 37 test diagrams, in Chromium</summary>
+
+<table>
+<thead><tr><th>Test diagram</th><th>0.2.7, from the start (ms)</th><th>0.3.0, from the start (ms)</th><th>0.2.7, saved preamble (ms)</th><th>0.3.0, saved preamble (ms)</th></tr></thead>
+<tbody>
+<tr><td><code>arrows-meta</code></td><td align="right">27</td><td align="right">30</td><td align="right">6</td><td align="right">6</td></tr>
+<tr><td><code>basic</code> (plain TikZ)</td><td align="right">11</td><td align="right">13</td><td align="right">4</td><td align="right">4</td></tr>
+<tr><td><code>batchmode-errors</code></td><td align="right">10</td><td align="right">11</td><td align="right">2</td><td align="right">2</td></tr>
+<tr><td><code>batchmode-missing-file</code></td><td align="right">8</td><td align="right">10</td><td align="right">0</td><td align="right">0</td></tr>
+<tr><td><code>broken</code> (an error on purpose)</td><td align="right">9</td><td align="right">12</td><td align="right">2</td><td align="right">2</td></tr>
+<tr><td><code>chemfig</code></td><td align="right">43</td><td align="right">48</td><td align="right">16</td><td align="right">16</td></tr>
+<tr><td><code>circuitikz</code></td><td align="right">205</td><td align="right">226</td><td align="right">62</td><td align="right">64</td></tr>
+<tr><td><code>dieresis</code></td><td align="right">14</td><td align="right">16</td><td align="right">6</td><td align="right">7</td></tr>
+<tr><td><code>documentclass</code></td><td align="right">9</td><td align="right">12</td><td align="right">2</td><td align="right">2</td></tr>
+<tr><td><code>expl3</code></td><td align="right">12</td><td align="right">14</td><td align="right">3</td><td align="right">3</td></tr>
+<tr><td><code>fatal-after-page</code></td><td align="right">9</td><td align="right">12</td><td align="right">2</td><td align="right">2</td></tr>
+<tr><td><code>feynhand</code></td><td align="right">223</td><td align="right">242</td><td align="right">148</td><td align="right">152</td></tr>
+<tr><td><code>filesize</code></td><td align="right">11</td><td align="right">12</td><td align="right">3</td><td align="right">4</td></tr>
+<tr><td><code>forest</code></td><td align="right">177</td><td align="right">187</td><td align="right">75</td><td align="right">80</td></tr>
+<tr><td><code>l-stroke</code></td><td align="right">13</td><td align="right">15</td><td align="right">5</td><td align="right">5</td></tr>
+<tr><td><code>mathfrak</code></td><td align="right">13</td><td align="right">15</td><td align="right">4</td><td align="right">4</td></tr>
+<tr><td><code>mathscr</code></td><td align="right">12</td><td align="right">14</td><td align="right">4</td><td align="right">4</td></tr>
+<tr><td><code>mathtools</code></td><td align="right">32</td><td align="right">32</td><td align="right">3</td><td align="right">3</td></tr>
+<tr><td><code>missing-package</code></td><td align="right">10</td><td align="right">12</td><td align="right">2</td><td align="right">2</td></tr>
+<tr><td><code>missing-pgfplots-library</code></td><td align="right">113</td><td align="right">114</td><td align="right">100</td><td align="right">107</td></tr>
+<tr><td><code>omega-otimes</code></td><td align="right">10</td><td align="right">13</td><td align="right">3</td><td align="right">3</td></tr>
+<tr><td><code>patterns</code></td><td align="right">24</td><td align="right">28</td><td align="right">3</td><td align="right">3</td></tr>
+<tr><td><code>pgfplots-axis</code></td><td align="right">187</td><td align="right">192</td><td align="right">73</td><td align="right">73</td></tr>
+<tr><td><code>pgfplots-fillbetween</code></td><td align="right">187</td><td align="right">194</td><td align="right">70</td><td align="right">71</td></tr>
+<tr><td><code>pgfplotstable</code></td><td align="right">151</td><td align="right">159</td><td align="right">32</td><td align="right">33</td></tr>
+<tr><td><code>rule-frac</code></td><td align="right">12</td><td align="right">14</td><td align="right">5</td><td align="right">5</td></tr>
+<tr><td><code>runaway-macro</code></td><td align="right">8</td><td align="right">10</td><td align="right">1</td><td align="right">1</td></tr>
+<tr><td><code>shading</code></td><td align="right">14</td><td align="right">16</td><td align="right">6</td><td align="right">7</td></tr>
+<tr><td><code>siunitx</code></td><td align="right">86</td><td align="right">95</td><td align="right">10</td><td align="right">11</td></tr>
+<tr><td><code>tikz-cd</code></td><td align="right">63</td><td align="right">68</td><td align="right">29</td><td align="right">30</td></tr>
+<tr><td><code>tilde</code></td><td align="right">12</td><td align="right">14</td><td align="right">4</td><td align="right">5</td></tr>
+<tr><td><code>ts1-currency</code></td><td align="right">16</td><td align="right">19</td><td align="right">8</td><td align="right">9</td></tr>
+<tr><td><code>ts1-small-caps</code></td><td align="right">14</td><td align="right">17</td><td align="right">6</td><td align="right">6</td></tr>
+<tr><td><code>ts1-symbols</code></td><td align="right">15</td><td align="right">16</td><td align="right">6</td><td align="right">7</td></tr>
+<tr><td><code>utf8-names</code></td><td align="right">14</td><td align="right">16</td><td align="right">6</td><td align="right">7</td></tr>
+<tr><td><code>white-fill</code></td><td align="right">11</td><td align="right">13</td><td align="right">4</td><td align="right">4</td></tr>
+<tr><td><code>xparse</code></td><td align="right">13</td><td align="right">16</td><td align="right">4</td><td align="right">4</td></tr>
+<tr><td>All 37</td><td align="right">1,798</td><td align="right">1,947</td><td align="right">719</td><td align="right">748</td></tr>
+</tbody>
+</table>
+
+</details>
 
 After the update, the diagrams that use circuitikz, chemfig, siunitx or mathtools, or one of a few
 things the new packages draw differently, are compiled once more, and the others come from the cache.
@@ -159,8 +245,8 @@ seven runs, in Chromium, and a diagram's time runs from handing it to the engine
 
 On my iPhone 16 Pro, on iOS 27.0.1 with Obsidian 1.14.5, 0.2.0's engine started in 134 ms and a
 small diagram took 15 to 40 ms of TeX after the 500 ms wait, read off the diagnostics view on 14
-October 2026. I will add 0.2.1's figures from the same phone here once I have read them off it the
-same way; until then, every figure on this page that compares 0.2.1 with 0.2.0 is from the desktop.
+October 2026. 0.2.7's engine, on the same phone, started in 54 ms, and a small diagram took 45 ms of TeX
+as the first of the session and 4 ms from a saved preamble, with no wait, on 11 December 2026.
 
 Also in 0.2.1:
 
@@ -462,13 +548,13 @@ node, style and colour names in them, and Chinese and Japanese wrapped in a `tex
 My iPhone is an iPhone 16 Pro on iOS 27.0.1, with Obsidian 1.14.5. On it I have checked that 0.1.5
 and 0.2.0 load and render and that Settings opens, and with 0.1.5 that a diagram still compiling
 when you switch away from the app finishes when you come back, instead of failing with a timeout.
-0.2.1's betas, from beta.2 to beta.4, load and render on it too, and the diagnostics view's Copy
-button copies its text. The phone figures on this page are read off that view. With 0.2.0 I also
-timed diagrams with Lockdown Mode on and off ([Questions](#lockdown-mode)). The iPad runs the same
-build; I have not checked it separately. 0.2.1's engine uses only WebAssembly 1.0, as 0.2.0's did,
-so it compiles in the same WebViews as before, iOS 14.5's among them; a check in CI decodes the
-engine to make sure. Before iOS 16.4, which has no decompression of its own for the engine to use,
-the engine unpacks itself in JavaScript, as 0.2.0 did.
+0.2.1's betas, 0.2.7 and 0.3.0's beta, with Obsidian 1.15.1, load and render on it too, and the
+diagnostics view's Copy button copies its text. The phone figures on this page are read off that
+view. With 0.2.0 I also timed diagrams with Lockdown Mode on and off ([Questions](#lockdown-mode)).
+The iPad runs the same build; I have not checked it separately. 0.2.1's engine uses only WebAssembly
+1.0, as 0.2.0's did, so it compiles in the same WebViews as before, iOS 14.5's among them; a check
+in CI decodes the engine to make sure. Before iOS 16.4, which has no decompression of its own for
+the engine to use, the engine unpacks itself in JavaScript, as 0.2.0 did.
 
 Not tried there yet: a note with twenty diagrams that are not cached, and PDF export on the phone.
 If something gives out on a phone, it is probably one of those, and an issue with the device, the iOS
@@ -529,12 +615,12 @@ thumbs-up counts as a vote.
 **Do I need LaTeX installed?** No. The whole engine is inside the plugin and runs offline.
 
 **Why does the first diagram take a while?** It starts the engine. On my desktop, in headless
-Chromium, the browser engine of Obsidian's desktop app, that takes about 60 ms, where 0.2.0 took
-about 160 ms. On my iPhone 16 Pro, on iOS 27.0.1, 0.2.0's engine started in 134 ms, read
-off the diagnostics view on 14 October 2026, with Obsidian excluded from Lockdown Mode (below). The
-first diagram of each preamble also saves it, which costs it a few milliseconds and spares the
-diagrams after it their packages. Later diagrams in the session are faster, and a diagram you have
-already seen comes from the cache without running TeX at all.
+Chromium, the browser engine of Obsidian's desktop app, that takes about 33 ms, where 0.2.0 took
+about 160 ms. On my iPhone 16 Pro it takes 39 ms, where 0.2.0's took 134, read off the diagnostics
+view, with Obsidian excluded from Lockdown Mode (below). The first diagram of each preamble also
+saves it, which costs it a few milliseconds and spares the diagrams after it their packages. Later
+diagrams in the session are faster, and a diagram you have already seen comes from the cache without
+running TeX at all.
 
 **Why is the second diagram with the same packages faster?** Since 0.2.1 the engine keeps where TeX
 stands once a diagram's `\begin{document}` is done, with its packages and preamble loaded, and a
