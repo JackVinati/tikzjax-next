@@ -4574,6 +4574,11 @@ an HTML comment and Obsidian does not: `<!--` four columns in, which is code unl
 `<!-->`, which is a whole comment. And that un-finalize took away a photo someone had put over a diagram
 they had commented out themselves, so over `<!--` only the embed of an SVG counts as ours.
 
+CodeQL found one more on the day of 0.3.0 (`js/bad-tag-filter`): a browser ends a comment at `--!>` as
+well, so a fence with `%%` and one of those showed the rest of its TeX in Reading view. Seen in Obsidian
+1.15.1. Such a fence is refused now. The scanner still reads a comment to its `-->`, as Obsidian's sections
+do, so what 0.3.0 wrote can be undone; over 180,000 generated notes it finds what 0.3.0's finds.
+
 **Seen here too.** Live Preview draws the fence in a `%%` comment, under the embed that replaces it, so
 while editing a finalized diagram showed twice. It does not draw one in an HTML comment. D49.
 

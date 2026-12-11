@@ -470,6 +470,20 @@ describe('a block whose TeX has %% in it', () => {
 		expect(canFinalize(both, second)).toBe(true);
 	});
 
+	it('refuses TeX with %% and --!> in it, where a browser ends an HTML comment too', () => {
+		const bang = ['```tikz', '%% axes --!> more', '\\draw (0,0);', '```'];
+		const text = note(bang);
+		expect(canFinalize(text, only(findTikzBlocks(text)))).toBe(false);
+		// Without the %%, the other comment holds it.
+		const plain = note(['```tikz', '% axes --!> more', '\\draw (0,0);', '```']);
+		expect(finalizeBlock(plain, only(findTikzBlocks(plain)), 'a.svg')).toContain('![[a.svg]]\n%%\n');
+		// 0.3.0 wrote such a region, and Obsidian's sections run to the -->, so it can still be undone.
+		const written = note(['![[a.svg]]', '<!--', ...bang, '-->']);
+		const span = only(findTikzBlocks(written));
+		expect(span.finalized).toBe(true);
+		expect(unfinalizeBlock(written, span)).toBe(text);
+	});
+
 	it('refuses where a list item left open above would take the comment in', () => {
 		const text = note(['1. ```tikz', ...fence]);
 		const span = only(findTikzBlocks(text));

@@ -29,7 +29,7 @@
  *
  * Reading view ends a `%%` comment at the next `%%` anywhere, and `%%` is an ordinary comment in TeX,
  * so a block with one in it goes inside an HTML comment instead, `<!--` and `-->` on lines of their
- * own, which ends at the first `-->`. A block with both is refused (`canFinalize`): no comment
+ * own, which ends at the first `-->` or `--!>`. A block with both is refused (`canFinalize`): no comment
  * Obsidian has can hold it. Everything that reads a note back knows both forms, and finalize writes
  * nothing it would not find again.
  *
@@ -126,8 +126,8 @@ const TASK_BOX = /^\[.\][ \t]/;
 const ITEM_START = /^[ \t]*(?:[*+-]|\d+[.)])(?:[ \t]|$)/;
 /** Besides a fence and a new item, what ends a list item: a heading, a rule or a `%%` comment. */
 const ITEM_BREAK = /^[ \t]*(?:#{1,6}(?:[ \t]|$)|([-*_])(?:[ \t]*\1){2,}[ \t]*$|%%[^%]*$)/;
-/** A line that is nothing but `%%`. See the note above on why nothing looser is accepted. */
-const COMMENT_DELIMITER = /^[ \t]*%%[ \t]*$/;
+/** Nothing, or spaces and tabs. */
+const BLANK = /^[ \t]*$/;
 /** A line that starts an HTML comment. */
 const HTML_COMMENT = /^[ \t]*<!--/;
 
@@ -135,27 +135,26 @@ const HTML_COMMENT = /^[ \t]*<!--/;
 interface Wrapper {
 	open: string;
 	close: string;
-	/** A line that is the opening marker alone, and one that is the closing marker alone. */
-	openLine: RegExp;
-	closeLine: RegExp;
+	/** Whatever ends it in Reading view, so that none of it may be in the fence. */
+	ends: readonly string[];
 }
 
-const PERCENT: Wrapper = {
-	open: '%%',
-	close: '%%',
-	openLine: COMMENT_DELIMITER,
-	closeLine: COMMENT_DELIMITER,
-};
-const HTML: Wrapper = {
-	open: '<!--',
-	close: '-->',
-	openLine: /^[ \t]*<!--[ \t]*$/,
-	closeLine: /^[ \t]*-->[ \t]*$/,
-};
+const PERCENT: Wrapper = { open: '%%', close: '%%', ends: ['%%'] };
+/** Obsidian's sections run to `-->`, but Reading view is HTML, where `--!>` ends a comment as well. */
+const HTML: Wrapper = { open: '<!--', close: '-->', ends: ['-->', '--!>'] };
 
 /** The comment whose end is nowhere in the fence, `%%` when either will do; null when both are. */
 function wrapperFor(fenceText: string): Wrapper | null {
-	return [PERCENT, HTML].find((w) => !fenceText.includes(w.close)) ?? null;
+	return [PERCENT, HTML].find((w) => !w.ends.some((end) => fenceText.includes(end))) ?? null;
+}
+
+/**
+ * Whether the line is nothing but the marker, with spaces and tabs around it or none. See the note
+ * above on why nothing looser is accepted of a `%%`.
+ */
+function isAlone(text: string, marker: string): boolean {
+	const at = text.indexOf(marker);
+	return at !== -1 && BLANK.test(text.slice(0, at)) && BLANK.test(text.slice(at + marker.length));
 }
 /** A wiki embed alone on its line. Markdown-style `![](x.svg)` is not written by us, so not read. */
 const EMBED_LINE = /^[ \t]*!\[\[[^\]]+\]\][ \t]*$/;
@@ -524,7 +523,7 @@ function scan(noteText: string): ScannedBlock[] {
 			continue;
 		}
 
-		if (COMMENT_DELIMITER.test(line.text)) {
+		if (isAlone(line.text, PERCENT.open)) {
 			const region = matchFinalizedRegion(lines, i);
 			if (region) {
 				blocks.push({ span: region.span, inPlace: true });
@@ -581,7 +580,7 @@ function matchFinalizedRegion(lines: Line[], openLine: number): FinalizedMatch |
 	const embed = lines[openLine - 1];
 	if (!embed || !EMBED_LINE.test(embed.text)) return null;
 
-	const wrapper = [PERCENT, HTML].find((w) => w.openLine.test(lines[openLine]?.text ?? ''));
+	const wrapper = [PERCENT, HTML].find((w) => isAlone(lines[openLine]?.text ?? '', w.open));
 	if (!wrapper) return null;
 	// Finalize embeds an SVG. Someone's own photo over their own commented-out diagram is neither's to
 	// take away, as un-finalize would. A `%%` region has been read with any embed since 0.1.0, and one
@@ -597,7 +596,7 @@ function matchFinalizedRegion(lines: Line[], openLine: number): FinalizedMatch |
 	if (extent.closeLine === null) return null;
 
 	const closer = lines[extent.closeLine + 1];
-	if (!closer || !wrapper.closeLine.test(closer.text)) return null;
+	if (!closer || !isAlone(closer.text, wrapper.close)) return null;
 
 	return {
 		span: {
@@ -629,7 +628,7 @@ function skipComment(lines: Line[], openLine: number): number {
 			j = scanFence(lines, j, fence).lastLine + 1;
 			continue;
 		}
-		if (COMMENT_DELIMITER.test(line.text)) return j + 1;
+		if (isAlone(line.text, PERCENT.open)) return j + 1;
 		j++;
 	}
 	return lines.length;
@@ -667,7 +666,7 @@ function isInListItem(lines: Line[], index: number): boolean {
 // Rewrites
 
 /**
- * Whether `finalizeBlock` will take the block. It does not when the TeX has both `%%` and `-->` in it,
+ * Whether `finalizeBlock` will take the block. It does not when the TeX has both `%%` and `-->` or `--!>` in it,
  * when the fence is never closed, or when what stands above would take the region in: a footnote's
  * definition, or an unclosed fence on a list item's marker line, which runs on into an HTML comment
  * under it, though not into a `%%`.
@@ -792,7 +791,7 @@ function fenceTextOf(noteText: string, span: TikzBlockSpan): string {
 		!fenceLine ||
 		!fence ||
 		!EMBED_LINE.test(embed.text) ||
-		![PERCENT, HTML].some((w) => w.openLine.test(opener.text))
+		![PERCENT, HTML].some((w) => isAlone(opener.text, w.open))
 	) {
 		throw new Error('tikz finalize: span is marked finalized but does not contain a finalized block');
 	}

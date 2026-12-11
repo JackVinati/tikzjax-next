@@ -443,7 +443,7 @@ Preview. When TeX stops on a line of a preamble file, the error card names the f
 | --- | --- |
 | Copy the diagram at the cursor as SVG | Puts the rendered SVG on the clipboard, theme-neutral, so it opens correctly outside Obsidian. |
 | Save the diagram at the cursor as an SVG file | Writes it to your attachment folder. |
-| Finalize the diagrams in this note | Saves each diagram as an attachment and rewrites the note as `![[diagram.svg]]` with the original fence preserved verbatim inside a comment: `%%`, or `<!-- -->` when the TeX has a `%%` in it. A diagram whose TeX has both `%%` and `-->` is left as it is. The point is that the note now renders without this plugin: in Publish, or in an Obsidian that does not have it. |
+| Finalize the diagrams in this note | Saves each diagram as an attachment and rewrites the note as `![[diagram.svg]]` with the original fence preserved verbatim inside a comment: `%%`, or `<!-- -->` when the TeX has a `%%` in it. A diagram whose TeX has both `%%` and `-->` or `--!>` is left as it is. The point is that the note now renders without this plugin: in Publish, or in an Obsidian that does not have it. |
 | Un-finalize the diagrams in this note | The exact inverse. The source was never thrown away. |
 | Render all diagrams in this note | Ignores lazy rendering and compiles everything now, with a Stop button, and says how many rendered. |
 | Open the diagram at the cursor in a zoom view | A scrollable, zoomable view of one diagram. |

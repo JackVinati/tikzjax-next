@@ -3,6 +3,12 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
+## 0.3.1 — unreleased
+
+- Finalize leaves a diagram as it is when its TeX has both `%%` and `--!>` in it. It kept the source in
+  an HTML comment, which Reading view ends at a `--!>` too, and showed the rest of the TeX as text. A
+  note with one finalized by 0.3.0 is repaired by un-finalizing it.
+
 ## 0.3.0 — 2026-12-11
 
 Some diagrams are compiled once more after the update, the next time they are shown:
