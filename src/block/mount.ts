@@ -4,6 +4,7 @@ import { stampIds } from '../svg/ids';
 import { parseSvg, serializeSvg } from '../svg/serialize';
 import { applyInkBoundsTo, parseViewBox, formatViewBox, formatNumber, type InkBounds } from '../svg/geometry';
 import { visibleBox } from '../svg/measure';
+import { drawPatternsOut, EXPORT_TILES, FILE_TILES } from '../svg/patterns';
 
 /**
  * Putting a finished artifact into the document. See internal/DESIGN.md §7.2 steps 7-9.
@@ -48,10 +49,15 @@ export function mountArtifact(
 
 	applyBounds(svg, artifact.viewBox);
 	applyPresentation(container, svg, presentation, artifact);
+	// In a PDF a `<pattern>` is a coarse bitmap (svg/patterns.ts).
+	if (container.closest('.print')) drawPatternsOut(svg, EXPORT_TILES);
 	container.appendChild(fragment);
 
 	return { svg: svg, nonce };
 }
+
+/** Room for a line of 20 points. A wider one is likelier a shape, or drawn at another scale. */
+const MOST_ROOM = 10;
 
 /**
  * What one more mount of this artifact would show, as a standalone string: its own id nonce and
@@ -61,6 +67,10 @@ export function mountArtifact(
  * view. They used to be handed the stored template itself, which still carries the `__TZ__`
  * placeholders where its ids belong (svg/freeze.ts calls freezing one the caller's bug) and the
  * engine's frame, an inch short of the drawing.
+ *
+ * Two things a file needs and a note does not. Its patterns are drawn out (svg/patterns.ts). And the
+ * frame has room for half the thickest line: the measured box is that of the shapes, without their
+ * lines, which the note lets stick out of it (`overflow: visible`) and an `<img>` cuts.
  */
 export function standaloneMarkup(stored: Artifact): string {
 	// A diagram taken from the previous plugin's cache, with its characters where this plugin's faces
@@ -69,11 +79,24 @@ export function standaloneMarkup(stored: Artifact): string {
 	const markup = stampIds(artifact.template, String(++instanceCounter));
 	// Not measured again until it is mounted: until then, the engine's frame, not a box that may be
 	// mostly empty.
-	const viewBox = withCurrentBounds(artifact).viewBox;
-	if (viewBox === null) return markup;
+	const viewBox = parseViewBox(withCurrentBounds(artifact).viewBox);
+	if (viewBox === null && !markup.includes('<pattern')) return markup;
 	try {
 		const doc = parseSvg(markup);
-		applyBounds(doc.documentElement, viewBox);
+		if (viewBox !== null) {
+			const widths = Array.from(markup.matchAll(/\bstroke-width="([\d.]+)"/g), (m) => Number(m[1]));
+			const room = Math.min(Math.max(0, ...widths) / 2, MOST_ROOM);
+			applyBounds(
+				doc.documentElement,
+				formatViewBox({
+					x: viewBox.x - room,
+					y: viewBox.y - room,
+					width: viewBox.width + 2 * room,
+					height: viewBox.height + 2 * room,
+				}),
+			);
+		}
+		drawPatternsOut(doc.documentElement, FILE_TILES);
 		return serializeSvg(doc);
 	} catch {
 		// The template parsed once already, on its way through the pipeline. Should it not now, the

@@ -9,7 +9,9 @@ import {
 	withMeasuredBounds,
 } from '../src/block/mount';
 import { renderPlaceholder } from '../src/block/placeholder';
+import { parseSvg } from '../src/svg/serialize';
 import type { Artifact, Presentation } from '../src/types';
+import { readText } from './support/read-text';
 
 beforeAll(() => {
 	installObsidianDom(window as unknown as Window & typeof globalThis);
@@ -263,5 +265,43 @@ describe('standaloneMarkup', () => {
 		const markup = standaloneMarkup(stored);
 		expect(markup).toContain('');
 		expect(markup).not.toContain('µ');
+	});
+
+	it('makes room in the frame for half the thickest line, which an <img> would cut', () => {
+		const template = `<svg xmlns="${SVG_NS}" viewBox="0 0 100 80"><g stroke-width="0.4"><g stroke-width="4.0"><path d="M0 0"/></g></g></svg>`;
+		const svg = parseSvg(standaloneMarkup({ ...artifact(template), viewBox: '10 20 30 40', bounds: 2 }));
+		expect(svg.documentElement.getAttribute('viewBox')).toBe('8 18 34 44');
+	});
+});
+
+describe('patterns', () => {
+	const PATTERNED = readText('test/fixtures/golden/patterns.svg');
+	const drawn = (container: HTMLElement): SVGSVGElement => {
+		document.body.appendChild(container);
+		const result = mountArtifact(container, artifact(PATTERNED), presentation());
+		if (!result) throw new Error('the fixture has an <svg>, so the mount cannot be null');
+		return result.svg;
+	};
+
+	it('stay patterns in a note', () => {
+		expect(drawn(document.createElement('div')).querySelector('pattern')).not.toBeNull();
+	});
+
+	it('are drawn out in a PDF export, which would make a coarse bitmap of them', () => {
+		const print = document.createElement('div');
+		print.className = 'print';
+		const container = print.appendChild(document.createElement('div'));
+		document.body.appendChild(print);
+		const result = mountArtifact(container, artifact(PATTERNED), presentation());
+		expect(result?.svg.querySelector('pattern')).toBeNull();
+		expect(result?.svg.querySelector('g[clip-path] path')).not.toBeNull();
+	});
+
+	it('are drawn out in a saved file, measured or not', () => {
+		for (const viewBox of [null, '0 0 60 60']) {
+			const markup = standaloneMarkup({ ...artifact(PATTERNED), viewBox, bounds: 2 });
+			expect(markup).not.toContain('<pattern');
+			expect(markup).toContain('clip-path=');
+		}
 	});
 });

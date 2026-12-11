@@ -18,8 +18,8 @@ import { readText } from './support/read-text';
  * template can now come out differently, bump PIPELINE_REVISION, once per release; then record the
  * new fingerprint below, with the revision it belongs to.
  *
- * Not fingerprinted: freeze.ts, geometry.ts and measure.ts, which run at export and mount time on
- * an artifact already stored, and render-child.ts's `transform`, which assembles the pipeline from
+ * Not fingerprinted: freeze.ts, geometry.ts, measure.ts and patterns.ts, which run at export and mount
+ * time on an artifact already stored, and render-child.ts's `transform`, which assembles the pipeline from
  * outside src/svg/ and changes for reasons that have nothing to do with its output. A change there
  * that alters the template needs the bump without the reminder.
  */
@@ -31,7 +31,7 @@ const RECORDED = {
 /** Read at runtime rather than at build time, so this tracks the files as they are now. */
 const STAGE_FILES = Object.keys(import.meta.glob('../src/svg/*.ts'))
 	.map((path) => path.slice('../'.length))
-	.filter((path) => !['src/svg/freeze.ts', 'src/svg/geometry.ts', 'src/svg/measure.ts'].includes(path))
+	.filter((path) => !/\/(?:freeze|geometry|measure|patterns)\.ts$/.test(path))
 	.sort();
 
 function fingerprint(): string {
