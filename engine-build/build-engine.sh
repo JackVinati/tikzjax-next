@@ -825,7 +825,7 @@ cp tikzjax/initex-files.json "$OUT/" 2>/dev/null || true   # `[ -f ] && cp` woul
 
 # The files the FORMAT was built from, hashed as one.
 #
-# core.dump is a snapshot of TeX's memory after reading latex.ltx and the LaTeX kernel — 145 files,
+# core.dump is a snapshot of TeX's memory after reading latex.ltx and the LaTeX kernel — 143 files,
 # listed by name and resolved path in initex-files.json. Counted, not written down: utf8-2018.def
 # left the list when the engine gained \ifincsname (D16). Almost none of them are bundled, so none of
 # them appear in tex_files or in tex-versions.txt: they are invisible inputs that decide the whole

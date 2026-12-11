@@ -290,8 +290,8 @@ const DATA_021 = {
 	// The plan, from the wiki's Roadmap page. No dates. `done`, `now` or `next`.
 	plan: [
 		['0.1.0 to 0.2.0', 'Seven releases, 1 September to 13 October 2026', 'released', 'done'],
-		['0.2.1', 'Faster new diagrams, Unicode labels', 'this release', 'now'],
-		['0.3.0', 'TeX Live 2026: newer packages, smaller main.js', 'planned', 'next'],
+		['0.2.1 to 0.2.7', 'Faster new diagrams, Unicode labels, fixes', 'released', 'done'],
+		['0.3.0', 'TeX Live 2026: newer packages, smaller main.js', 'this release', 'now'],
 		['Then', 'Features, one at a time', 'chosen in Discussions', 'next'],
 	],
 };
@@ -1045,7 +1045,7 @@ for (const which of ['desktop', 'iphone']) {
 	if (wait) written.push(wait);
 	else waiting.push(`new-diagram-${which}-0.2.1.svg`);
 }
-written.push(plan(DATA_021.plan, 'roadmap-0.2.1.svg'));
+written.push(plan(DATA_021.plan, 'roadmap-0.3.0.svg'));
 console.log(`wrote ${written.join(', ')}`);
 if (waiting.length) console.log(`left out until their IPHONE-FIGURES are filled in: ${waiting.join(', ')}`);
 if (ARGS.includes('--table')) process.stdout.write(table());

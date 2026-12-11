@@ -5,22 +5,35 @@ top of its notes on GitHub, and will not publish a version that has none.
 
 ## 0.3.0 — unreleased
 
-Diagrams that use circuitikz, chemfig or siunitx are compiled once more after the update, since new
-versions of those packages draw some symbols differently, and so are those under a preamble file with
-Windows line endings. No other diagram is.
+Some diagrams are compiled once more after the update, the next time they are shown:
+
+- those that use circuitikz, chemfig, siunitx or mathtools, whose new versions draw some things
+  differently;
+- those with something else that does: `aligned` and its like ending in `\\`, a list or a paragraph in
+  a table cell of a given width, an `svg.path`, an xor gate, a number such as `2e-5`, `set layers`, a
+  linear regression, `\textsuperscript` or `\textsubscript`;
+- those that were drawn after an error, which TeX Live 2026 may not make;
+- those under a preamble file with Windows line endings.
+
+The others come from the cache as before.
 
 - TeX Live 2026, where it was TeX Live 2023: LaTeX of November 2026, pgf and TikZ 3.1.12, pgfplots
   1.18.3, circuitikz 1.8.7, chemfig 1.84, siunitx 3.6.8, amsmath 2.18 and mathtools 1.32. I drew the
   examples of the packages' own manuals with both, 5,665 of them: every one that drew before still
   does, 128 more do now, and those of pgf and pgfplots look the same.
+- Some things are drawn right that were not: an xor gate with three inputs, an icon pasted from
+  Inkscape with `svg.path` after its first closed shape, a function with a factor such as `2e-5`, which
+  came out as a flat line.
 - siunitx keeps the sign of an angle with no degrees: `\ang{-0;1;}` is −1′, where it was 0°1′.
-- `\usetikzlibrary` finds `colorbrewer`, `colortol` and `dateplot`, which only `\usepgfplotslibrary`
-  found before.
+- The pgfplots libraries `colorbrewer` and `colortol` work, which stopped with "I did not find the tikz
+  library" before, and `dateplot` can be loaded with `\usetikzlibrary` too.
 - Finalize works for a diagram with `%%` in its TeX, such as a `%% axes` comment. Reading view took
   that `%%` for the end of the comment Finalize keeps the source in, and showed the rest of the TeX as
   text. Such a diagram's source is now kept in an HTML comment, `<!-- … -->`, and a note finalized
   before is repaired by un-finalizing and finalizing it again. A diagram whose TeX has both `%%` and
   `-->` is left as it is, and a fence that is never closed no longer stops Finalize for the whole note.
+  Versions up to 0.2.7 cannot un-finalize a diagram kept in an HTML comment, so update the plugin on
+  every device that edits the note.
 - A finalized diagram no longer shows twice in Live Preview, as its attachment and drawn again from
   the source under it. A line says whose source it is, and nothing is compiled. The diagram is drawn
   again when the comment around its source goes, or its attachment does.
@@ -31,7 +44,8 @@ Windows line endings. No other diagram is.
   copy a file over 5 MB, and left other devices with the new version's number and the old version's
   code. What went is hyphenation patterns for Greek, which nothing in the plugin could use, and the
   rest of TeX's memory is packed in an order that compresses to 60%. The engine starts in 60 ms in
-  Chromium on a desktop, where it took 81.
+  Chromium on a desktop, where it took 81, and in 140 where it took 89 without a JIT, as under iOS
+  Lockdown Mode.
 - TeX takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one.
 
 ## 0.2.7 — 2026-12-10

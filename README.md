@@ -7,10 +7,10 @@ else to install, nothing is uploaded and nothing is fetched. It works offline, o
 and iPad, and needs Obsidian 1.7.2 or later.
 
 It is a fork of [artisticat1/obsidian-tikzjax](https://github.com/artisticat1/obsidian-tikzjax),
-which had not been updated since 2022. Version 0.2.1 sends a new diagram to the engine as soon as
-it comes into view, takes about a third off TeX's time on a desktop, and lets a diagram skip a
-preamble an earlier diagram has already compiled. Labels in Chinese, Greek, Cyrillic and other
-scripts are drawn as well.
+which had not been updated since 2022. Version 0.3.0 brings the packages of TeX Live 2026, and
+`main.js` small enough for Obsidian Sync Standard to copy. A new diagram goes to the engine as soon as
+it comes into view, and skips a preamble an earlier diagram has already compiled. Labels in Chinese,
+Greek, Cyrillic and other scripts are drawn as well.
 
 <div align="center">
 
@@ -33,9 +33,25 @@ scripts are drawn as well.
 
 <img src="docs/images/examples.png" width="640" alt="Five diagrams on a white card: an electrical circuit with a resistor, a capacitor, a coil and a battery; a Feynman diagram; a plotted parabola crossing a straight line; a commutative square; a small molecule, H3C bonded to OH">
 
-Five of the plugin's test diagrams, as 0.2.1 draws them.
+Five of the plugin's test diagrams, as 0.3.0 draws them.
 
 </div>
+
+## 0.3.0
+
+- **TeX Live 2026**, where it was TeX Live 2023: LaTeX of November 2026, pgf and TikZ 3.1.12,
+  pgfplots 1.18.3, circuitikz 1.8.7, chemfig 1.84 and siunitx 3.6.8. I drew 5,665 examples from the
+  packages' own manuals with both. Every one of the 4,031 that drew without an error still does, and
+  128 more do now.
+- **`main.js` is 4.8 MB**, where it was 10.4 MB. Obsidian Sync Standard copies files of up to 5 MB, so
+  it can now bring the plugin to your other devices.
+- **The engine starts in 60 ms** where 0.2.7's took 81, in headless Chromium on my desktop. TeX itself
+  takes 2 or 3 ms more for a small diagram, and 1 to 8% more for a large one. Without a JIT, as under
+  iOS Lockdown Mode, a start goes from 89 to 140 ms. I have not measured it on the phone yet.
+
+After the update, the diagrams that use circuitikz, chemfig, siunitx or mathtools, or one of a few
+things the new packages draw differently, are compiled once more, and the others come from the cache.
+The [changelog](CHANGELOG.md) has the list.
 
 ## 0.2.1
 
@@ -56,8 +72,8 @@ taking between 25% and 54% less, and to 1,192 ms from a saved preamble.
 I measured this on my Windows desktop, in headless Chromium 153, which is what Obsidian's desktop
 app is built on, and WebKit 26.6, through Playwright rather than inside Obsidian, with 0.2.0's
 `main.js` as released beside 0.2.1's. Each figure is the fastest of seven runs, each run in a fresh
-browser. Every test diagram 0.2.0 had draws as it did then, byte for byte, which CI checks; what
-draws differently is labels in other scripts, which 0.2.0 left out, and the two fixes below.
+browser. Every test diagram 0.2.0 had drew in 0.2.1 as it did then, byte for byte; what drew
+differently was labels in other scripts, which 0.2.0 left out, and the two fixes below.
 
 The gain from the start is the engine. It is compiled so that TeX keeps the values it works on where
 the processor reaches them directly, rather than in its memory; it is optimised with a newer
@@ -181,10 +197,7 @@ Also in 0.2.1:
   with "Missing \begin{document}", and a diagram that writes a file named like a bundled font's
   metrics no longer breaks that font for the diagrams after it.
 
-After updating from 0.2.0, only the diagrams with a character the engine has no font for, such as
-Chinese, Greek or Cyrillic, and those under a preamble file that ends with a comment and no newline,
-are compiled again; every other diagram comes from the cache as before. Everything that changed is
-in the [changelog](CHANGELOG.md).
+Everything that changed is in the [changelog](CHANGELOG.md).
 
 ## Installing
 
@@ -464,9 +477,9 @@ with Safari on a Mac.
 
 ## Tests
 
-Every push to main, every pull request and every release runs the same checks: over 1,400 unit
+Every push to main, every pull request and every release runs the same checks: over 1,800 unit
 tests, the community store's lint rules, type checks with two versions of TypeScript, a check that
-the plugin makes no network requests, and all 44 TeX test diagrams through the real engine. Each
+the plugin makes no network requests, and all 51 TeX test diagrams through the real engine. Each
 has to give, byte for byte, the DVI, transcript and SVG recorded for it (or, where none was
 recorded, none), so an engine change cannot alter any of them unnoticed. Each test diagram, and 33
 cases written to break saved preambles, must also come out the same, byte for byte, when it starts
@@ -475,7 +488,7 @@ and the memory TeX is handed before each diagram must be the same as a new one. 
 syntax that older iOS Safari cannot parse.
 
 The plugin is built with TypeScript 7, esbuild 0.28, ESLint 10 and Vitest 5, against the Obsidian
-1.14 typings, and Dependabot checks its dependencies every week.
+1.16 typings, and Dependabot checks its dependencies every week.
 
 Releases are reproducible: building the tagged commit gives the same `main.js` on any machine, and
 the community store checks exactly that. A release runs all of CI again on the tag and is published
@@ -486,7 +499,7 @@ sources, and a weekly job rebuilds it and checks that it matches the copy in the
 
 <div align="center">
 
-<img src="docs/images/roadmap-0.2.1.svg" width="640" alt="Four steps down a vertical line: 0.1.0 to 0.2.0, seven releases from 1 September to 13 October 2026, released; 0.2.1, faster new diagrams and Unicode labels, this release; 0.3.0, TeX Live 2026, planned; then features one at a time, chosen in Discussions. The first two dots are filled, the other two are open">
+<img src="docs/images/roadmap-0.3.0.svg" width="640" alt="Four steps down a vertical line: 0.1.0 to 0.2.0, seven releases from 1 September to 13 October 2026, released; 0.2.1 to 0.2.7, faster new diagrams, Unicode labels and fixes, released; 0.3.0, TeX Live 2026 and a smaller main.js, this release; then features one at a time, chosen in Discussions. The first three dots are filled, the last is open">
 
 </div>
 
@@ -494,16 +507,11 @@ sources, and a weekly job rebuilds it and checks that it matches the copy in the
 the community store's review again, so I would rather put out fewer, bigger releases. The order can
 change with what people ask for.
 
-- **0.2.1: shorter waits for new diagrams.** This release: no wait before a new diagram goes to the
-  engine, a third less time in TeX, saved preambles that later diagrams start from, kept across
-  restarts, a second engine on a computer, and labels in other scripts (see [0.2.1](#021)).
-- **0.3.0: TeX Live 2026.** Newer pgf/TikZ, pgfplots, circuitikz, chemfig and siunitx, which means
-  new circuitikz components, chemfig's `\hreac` and three years of fixes. `main.js` should shrink
-  by about 4 MB, to about 6.5 MB, by an estimate from a test build. TeX itself will not get
-  faster: in my tests, on the engine before 0.2.0, the total was a few percent slower and every
-  small diagram 10 to 20 ms slower. The hash-table change in 0.2.0 wins back most of the total, but
-  not the cost on small diagrams. With the new packages too, a diagram drawn from a saved preamble
-  has to come out byte for byte as one drawn from the start, which CI checks.
+- **0.2.1 to 0.2.7: shorter waits for new diagrams.** No wait before a new diagram goes to the engine,
+  a third less time in TeX, saved preambles that later diagrams start from, kept across restarts, a
+  second engine on a computer, labels in other scripts (see [0.2.1](#021)), and fixes.
+- **0.3.0: TeX Live 2026.** This release: newer packages, and a `main.js` of less than half the size
+  (see [0.3.0](#030)).
 - **After that, features one at a time**, chosen in Discussions: `![[file.tex]]` embeds rendered in
   place (planned, [issue #1](https://github.com/JackVinati/tikzjax-next/issues/1)), `.sty` and
   `.csv` files from the vault, Copy as PNG and syntax highlighting in `tikz` blocks. Labels in other
@@ -520,8 +528,8 @@ thumbs-up counts as a vote.
 **Do I need LaTeX installed?** No. The whole engine is inside the plugin and runs offline.
 
 **Why does the first diagram take a while?** It starts the engine. On my desktop, in headless
-Chromium, the browser engine of Obsidian's desktop app, that takes about 54 ms with 0.2.1, where
-0.2.0 took about 160 ms. On my iPhone 16 Pro, on iOS 27.0.1, 0.2.0's engine started in 134 ms, read
+Chromium, the browser engine of Obsidian's desktop app, that takes about 60 ms, where 0.2.0 took
+about 160 ms. On my iPhone 16 Pro, on iOS 27.0.1, 0.2.0's engine started in 134 ms, read
 off the diagnostics view on 14 October 2026, with Obsidian excluded from Lockdown Mode (below). The
 first diagram of each preamble also saves it, which costs it a few milliseconds and spares the
 diagrams after it their packages. Later diagrams in the session are faster, and a diagram you have
@@ -608,7 +616,7 @@ it.
 
 **Can I use the diagrams outside Obsidian?** Copy or save one as SVG with the commands above, or
 finalize the note: each diagram becomes an SVG attachment and the source stays in the note, so it
-shows up in Publish, on GitHub and in any Markdown editor.
+shows up in Publish and in an Obsidian without the plugin.
 
 **Something fails on my iPhone. How do I report it?** First run "Open TikZ diagnostics" from the
 command palette, press Copy, and paste the text into the issue: it has the versions, the device,
@@ -712,7 +720,7 @@ change files of its own, one of them the point where a diagram's preamble is sav
 The JavaScript toolchain is current (see [Tests](#tests)), and that is the point of the fork rather
 than a detail of it. The plugin still runs on Obsidian 1.7.2 and up, because the floor is set by the
 API it actually calls rather than by the version it was written against. The TeX side is TeX Live
-2023 until 0.3.0 brings TeX Live 2026.
+2026, taken from its archive as it was on one day and checked by checksum.
 
 For contrast, the state of the plugin this forks from: its lockfile no longer installed at all, and
 its build config listed twenty-one `@codemirror` packages of which thirteen had been folded into
@@ -739,7 +747,8 @@ GPL-3.0-or-later. The plugin embeds a TeX engine derived from
 `NOTICE` lists every embedded component with its own terms: TeX itself, PGF/TikZ, pgfplots,
 circuitikz, chemfig and every other bundled package, and the fonts, which are Basil K. Malyshev's
 BaKoMa Type 1 conversions of Computer Modern and the AMS fonts, under the BaKoMa licence. Full
-licence texts are in `vendor/LICENSES/`.
+licence texts are in `vendor/LICENSES/`. This product includes color specifications and designs
+developed by Cynthia Brewer (http://colorbrewer.org/).
 
 ## Credits
 

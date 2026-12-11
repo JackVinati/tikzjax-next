@@ -138,7 +138,7 @@ export interface WorkerHostOptions {
 	/**
 	 * Terminate the workers once none has had anything to do for this long. Omitted: never.
 	 *
-	 * An idle worker still holds the engine — the 22.3 MiB of core dump it starts each run from,
+	 * An idle worker still holds the engine — the 13.2 MiB of core dump it starts each run from,
 	 * among the rest (DECISIONS.md D18) — and on a phone that is the difference between surviving
 	 * in the background and being jetsam-killed (#111, #91). The price is a start on the next
 	 * uncached diagram, which is why the figure is a budget per platform (platform/budgets.ts)

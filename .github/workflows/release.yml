@@ -133,8 +133,8 @@ jobs:
 
       - name: Record what this release contains
         # The engine is the part of a release nobody can inspect from the outside: a WebAssembly
-        # TeX, a core dump and 245 TeX files, all inside main.js. Printing what went into it — the
-        # upstream commits, the TeX Live flavour, the package versions — is what makes a given
+        # TeX, a core dump and 252 TeX files, all inside main.js. Printing what went into it — the
+        # upstream commits, the day TeX Live is from, the package versions — is what makes a given
         # release answerable to "which pgfplots is this?" without unpacking the bundle.
         run: |
           MIN=$(node -p 'require("./manifest.json").minAppVersion')
@@ -198,7 +198,7 @@ jobs:
       contents: write
       # For actions/attest: `id-token` mints the OIDC token that proves the build ran in this
       # workflow, `attestations` records the result. Without them a user downloading main.js has only
-      # a filename and 11 MB of minified code to go on.
+      # a filename and 5 MB of minified code to go on.
       id-token: write
       attestations: write
     # No checkout and no npm: this job runs two pinned actions and the gh CLI over the files the

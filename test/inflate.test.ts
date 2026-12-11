@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { gunzipExactly, inflateExactly } from '../engine-src/inflate';
 
 /*
- * The worker inflates its core dump once, at boot: its 22.3 MiB of non-zero runs since 0.2.0, the
+ * The worker inflates its core dump once, at boot: its non-zero runs since 0.2.0, 11 MiB as they ship, the
  * whole 156.25 MiB before. pako's ungzip collects the output in 64 KiB chunks and then glues them
  * into a new array of the total length, so for that moment the bytes exist twice; with the whole
  * dump the boot peaked at about 313 MiB of ArrayBuffers instead of 156 — on a phone whose whole

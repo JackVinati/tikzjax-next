@@ -21,6 +21,7 @@ const texts = import.meta.glob<string>(
 		'../package-lock.json',
 		'../engine-build/out/tex-versions.txt',
 		'../vendor/LICENSES/BaKoMa.txt',
+		'../README.md',
 	],
 	{ query: '?raw', import: 'default', eager: true },
 );
@@ -40,6 +41,17 @@ function names(name: string): boolean {
 }
 
 describe('NOTICE', () => {
+	it('acknowledges ColorBrewer in the words its licence asks for, and so does the README', () => {
+		// "The end-user documentation included with the redistribution, if any, must include the following
+		// acknowledgment", says the file with its colours.
+		expect(texFiles.map(basename)).toContain('tikzlibrarycolorbrewer.code.tex.gz');
+		const words =
+			'This product includes color specifications and designs developed by Cynthia Brewer (http://colorbrewer.org/).';
+		for (const name of ['../NOTICE', '../README.md'])
+			expect((texts[name] ?? '').replace(/\s+/g, ' '), name).toContain(words);
+		expect(repository).toContain('../vendor/LICENSES/Apache-2.0.txt');
+	});
+
 	it('names every npm package bundled into main.js, with its licence text in vendor/LICENSES', () => {
 		const lock = JSON.parse(texts['../package-lock.json'] ?? '{}') as {
 			packages: Record<string, { dev?: boolean; devOptional?: boolean; license?: string }>;

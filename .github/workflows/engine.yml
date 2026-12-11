@@ -1,6 +1,6 @@
 name: Engine
 
-# The TeX engine build: Pascal -> WebAssembly, a 156 MiB core dump, and 245 TeX files resolved
+# The TeX engine build: Pascal -> WebAssembly, a 156 MiB core dump, and 252 TeX files resolved
 # out of a pinned TeX Live. It takes about ten minutes and needs Docker, so it does not run on
 # every push. It runs when its own inputs change, on a weekly schedule so a rotted upstream is
 # found before a release needs it, and on demand.
@@ -192,14 +192,8 @@ jobs:
             const main = mb("main.js");
             const styles = mb("styles.css");
             console.log(`main.js ${main.toFixed(2)} MB, styles.css ${styles.toFixed(2)} MB`);
-            // 5 MB is the largest file Obsidian Sync Standard copies (https://obsidian.md/sync), and
-            // what it does not copy it leaves at the old version beside a new manifest.json
-            // (internal/DECISIONS.md D34, D50). Counted in bytes, as 5,000,000, the lower reading.
-            // styles.css holds every TeX face since 0.2.6, about 2 MB (D45).
-            if (statSync("main.js").size >= 5e6) {
-              console.error("main.js is over the 5 MB that Obsidian Sync Standard copies");
-              process.exit(1);
-            }
+            // The build itself refuses a main.js of 5 MB (scripts/esbuild.config.mjs). styles.css
+            // holds every TeX face since 0.2.6, about 2 MB (internal/DECISIONS.md D45).
             if (styles > 2.2) { console.error("styles.css exceeded 2.2 MB"); process.exit(1); }
           '
 

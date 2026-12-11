@@ -1,5 +1,5 @@
 import { builtinModules } from 'node:module';
-import { mkdir, copyFile, writeFile, access, readFile } from 'node:fs/promises';
+import { mkdir, copyFile, writeFile, access, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -153,6 +153,14 @@ if (prod) {
 	// the bundler's output — dependencies included — that decides. 0.1.0 shipped a lookbehind and
 	// no iPhone could enable it. See scripts/check-mobile.mjs.
 	assertMobileSafe(await readFile(options.outfile, 'utf8'), 'main.js');
+	// The largest file Obsidian Sync Standard copies is 5 MB (https://obsidian.md/sync). It leaves one
+	// over that at the old version, beside the new manifest.json (internal/DECISIONS.md D34, D50).
+	// Here, so that no build that could be released passes it, whatever made main.js grow.
+	const { size } = await stat(options.outfile);
+	if (size >= 5e6) {
+		console.error(`main.js is ${size} B, over the 5,000,000 that Obsidian Sync Standard copies`);
+		process.exit(1);
+	}
 } else {
 	const ctx = await esbuild.context(options);
 	await ctx.watch();

@@ -7,7 +7,7 @@ main.js.map
 
 # Engine build artifacts. Most of this is scratch — core.dump alone is 156 MiB — but the compressed
 # engine IS committed, because otherwise `npm run build` needs Docker and fifteen minutes and cannot
-# run in a clean checkout at all. That is 8.5 MB, it changes only when the engine is deliberately
+# run in a clean checkout at all. That is 5.9 MB, it changes only when the engine is deliberately
 # rebuilt, and the build is reproducible (internal/DECISIONS.md D12) so CI can rebuild and diff it
 # rather than take it on trust.
 engine-build/out/*

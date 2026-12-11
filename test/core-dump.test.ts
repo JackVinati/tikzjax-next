@@ -194,10 +194,10 @@ describe('the runs the build cuts the dump into', () => {
 	});
 
 	it('gzip to little more than half once laid out for it', () => {
-		// 1.59 MB of the 2.77 they take as they lie. It is what keeps main.js under the 5 MB a file that
+		// 1.62 MB of the 2.77 they take as they lie. It is what keeps main.js under the 5 MB a file that
 		// Obsidian Sync Standard copies (internal/DECISIONS.md D50), and a dump whose lists were no
 		// longer found would still start, so nothing else would say so.
-		expect(encodeCoreDump(ROOT).gz.length).toBeLessThan(1_800_000);
+		expect(encodeCoreDump(ROOT).gz.length).toBeLessThan(1_750_000);
 	});
 });
 

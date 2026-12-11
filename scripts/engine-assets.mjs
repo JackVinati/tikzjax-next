@@ -1,7 +1,7 @@
 /**
  * Reads engine-build/out/ into the `virtual:engine-assets` module, and builds the worker around it.
  *
- * The engine is ~8 MB of base64. It is committed in compressed form (internal/DECISIONS.md D12) and
+ * The engine is ~4 MB of base64. It is committed in compressed form (internal/DECISIONS.md D12) and
  * reproducible from pinned inputs with `npm run engine:image && npm run engine:build`; this file is
  * what turns those archives into what main.js carries: the worker's code as a string, and the
  * payload the worker is sent when it starts.
@@ -41,7 +41,7 @@ function inflated(archive) {
  * A run of zeros at least this long ends one of the dump's runs; a shorter one stays inside it.
  *
  * Splitting at every zero byte would cut the dump into thousands of runs to save a few zeros. With
- * 4 KiB the committed dump is 19 runs and 13.2 MiB, against 5.1 MiB of bytes that are literally not
+ * 4 KiB the committed dump is 34 runs and 13.2 MiB, against 5.1 MiB of bytes that are literally not
  * zero: TeX's arrays are full of short zero stretches.
  */
 const DUMP_GAP = 4096;
@@ -50,10 +50,10 @@ const DUMP_GAP = 4096;
  * The core dump as the worker carries it: the stretches of it that are not zero, back to back in
  * `bytes`, and `runs`, an offset and a length for each, in order.
  *
- * 134 of the dump's 156.25 MiB are zero, and the memory a TeX run starts from is zero wherever the
+ * 143 of the dump's 156.25 MiB are zero, and the memory a TeX run starts from is zero wherever the
  * worker writes nothing (engine-src/core-dump.ts), so the zeros need not ship. They used to: the
  * whole dump went into main.js gzipped, and every boot inflated all 156.25 MiB of it, half a
- * second on the desktop and the worker's largest allocation, to keep 22.3 MiB of it.
+ * second on the desktop and the worker's largest allocation, to keep the few that are not zero.
  *
  * Each run takes in its stretch of bytes that are not zero, from a multiple of `align` at or before
  * its first one to a multiple of `align` at or after the end of its last one, or the end of the dump,

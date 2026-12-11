@@ -4498,17 +4498,31 @@ tikz-feynhand, siunitx and tikz-3dplot and from pgfplots' own tests, and drawn w
 
 - 4,031 drew without an error before, and all of them still do. 128 more do now, all of circuitikz,
   chemfig and siunitx.
-- Of pgf, forest, tikz-feynhand and tikz-3dplot, every SVG is the same to the byte. Of 1,035 of
-  pgfplots, three have other empty groups in them, and of 31 of tikz-cd, one with a matrix on an arrow
-  is 0.15 pt taller. E1 expected every coordinate to move with pgf 3.1.12; none did.
+- Of the examples of pgf, forest, tikz-feynhand and tikz-3dplot, every SVG is the same to the byte. Of
+  1,035 of pgfplots, three have other empty groups in them, and of 31 of tikz-cd, one with a matrix on
+  an arrow is 0.15 pt taller. E1 expected every coordinate to move with pgf 3.1.12; none did.
 - circuitikz, chemfig and siunitx changed on purpose: some symbols turned or redrawn, `\ang{-0;1;}`
   with its sign, powers of qualified units in brackets.
 
+A manual shows what works, and that is a blind spot. A review read the changes to every bundled file,
+and to 27,000 macros of the format, and drew 120 documents aimed at them: 50 draw differently without
+an error. amsmath counts the empty line after a last `\\` in `aligned`; pgf draws every input of an xor
+gate, reads what follows a `z` in an SVG path from where the path began, and no longer takes `2e-5` for
+0; LaTeX ends a `p{}` cell without an empty line; mathtools trims `cases*`; and a few more.
+
 **The key.** Moving `OUTPUT_REVISION` would have compiled every cached diagram of every user again, on
-a phone too, for the few of three packages. `PACKAGE_REVISIONS` (`src/cache/key.ts`) has their versions
+a phone too, for the few of four packages. `PACKAGE_REVISIONS` (`src/cache/key.ts`) has their versions
 instead, and a block that names one of them, in its source, its preamble or its directives, has a
-field with it in its key, as a block the Unicode bridge draws in has one (D26). Every other block's key
-is the one 0.2.x stored under.
+field with it in its key, as a block the Unicode bridge draws in has one (D26). pgf, pgfplots, amsmath
+and LaTeX are too common for that: what changed in them is in `REDRAWN` beside it, ten things by what a
+block has to have written to see them, `svg.path` or `xor gate`. They take in all but two of the 50,
+which print TeX's version number, and 14 of the 76 that drew the same. Every other block's key is the
+one 0.2.x stored under. What nobody has found is shown as it was until its block is edited, and that is
+the picture its author saw and kept.
+
+A diagram 0.2.x drew after an error is drawn again whatever the error, where D46 asked for a file not
+found. TikZ says that in words of its own, "I did not find the tikz library 'dateplot'", and some errors
+are gone that were about no file. (`src/cache/drawn-without.ts` is `drawn-with-error.ts` now.)
 
 For the record of the corpus to say so, `REVISION.json` holds what the cache stores of a diagram, its
 SVG and TeX's errors, and no longer the DVI and the whole transcript, which name LaTeX's date: all 51
@@ -4544,7 +4558,14 @@ region in what it is about to return, and refuses if it is not there. The genera
 an HTML comment below it, where a `%%` ends the item.
 
 The question in `finalize.ts`'s header since 0.1.0, whether a region right under a line of text would be
-taken into the paragraph, is answered: it is not, in either form.
+taken into the paragraph, is answered: it is not, in either form. It is taken into a footnote's
+definition, and then the comment's closing line opens one over the note below, so a block directly under
+a footnote is refused.
+
+A review fuzzed the two commands over 460,000 notes and lost no byte. It found what the scanner took for
+an HTML comment and Obsidian does not: `<!--` four columns in, which is code unless it is in a list, and
+`<!-->`, which is a whole comment. And that un-finalize took away a photo someone had put over a diagram
+they had commented out themselves, so over `<!--` only the embed of an SVG counts as ours.
 
 **Seen here too.** Live Preview draws the fence in a `%%` comment, under the embed that replaces it, so
 while editing a finalized diagram showed twice. It does not draw one in an HTML comment. D49.
@@ -4573,10 +4594,15 @@ under the other. With the attachment gone the source is all there is, and it is 
 
 The risk is the other way: a line where a diagram belongs. Live Preview keeps a block's widget while the
 text between the fences is the same, whatever becomes of the lines around it, so deleting the comment by
-hand makes nothing again. The line watches `editor-change`, looks at its section 300 ms after the last
-one, and has the block drawn in its place once it is not finalized. A context that no longer knows its
-section says nothing, and the line stays. Finalize and Un-finalize have the views make their blocks
-again, as a preamble edit does.
+hand makes nothing again. And it gives a block any widget with the same text: with the cursor in a
+finalized fence, a copy of it further down took the line, and its diagram was gone until the cursor left.
+So the line watches edits, the selection, and files deleted and renamed, looks at its section 100 ms
+after the last of them, and has the block drawn in its place once it is not finalized. A context that no
+longer knows its section says nothing, and the line stays. Finalize and Un-finalize have the views make
+their blocks again, as a preamble edit does.
+
+Only in Live Preview, by the element the widget is made in: Reading view hands over no fence that is in a
+comment, so one it does hand over is not in one, even where the lines around it look like it.
 
 What is left: wrapping a fence by hand, or undoing the deletion of a comment, shows the diagram twice as
 before until the note is opened again. A drawn block does not watch its surroundings, because every block
@@ -4620,7 +4646,7 @@ link; now the end is written down, and most links are a byte. No phone has run i
 
 **Left for when it is needed**: the TeX files, 1.37 MB gzipped one by one so that each opens alone, take
 1.27 with a dictionary of 16 KB shared among them, which deflate allows for. There are 0.2 MB to grow
-into before that. The Engine workflow fails at 5,000,000 bytes.
+into before that. `npm run build` refuses a main.js of 5,000,000 bytes, so that no release can have one.
 
 ---
 
