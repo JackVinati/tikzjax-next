@@ -4535,6 +4535,13 @@ one. The new kernel does more at `\begin{document}`. Nothing here was measured o
 
 ---
 
+**Two images, one hash.** install-tl and tlmgr write the time into the first line of `language.dat`,
+which the format reads, so every image had another `format inputs` hash and the Engine workflow could
+only warn (D12). The Dockerfile takes the time out, and stops if a package is not at the revision the
+pinned database lists. Two images built from nothing on 2026-12-11 have the same 5,916 files under
+`texmf-dist` and `texmf-var/tex`, but for `fmtutil.cnf` and `updmap.cfg`, which nothing here reads. The
+engine is the one committed before, to the byte.
+
 ## D48 — Finalize around a `%%` in the TeX, and the line endings of a preamble file
 
 **Date of record: 2026-12-10.** Checked in Obsidian 1.15.1 on Windows, in a vault of its own.

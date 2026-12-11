@@ -1,6 +1,6 @@
 tikzjax engine build
 texlive          2026/12/09
-format inputs    adbc1b8a2c28c14ecaa0412c89e721af (sha256 over the 143 files latex.ltx pulled in)
+format inputs    3e9d431c40466a4a1808f1ac9e4c4bf6 (sha256 over the 143 files latex.ltx pulled in)
 tex changes      ifincsname.ch filesize-missing.ch jump-out.ch snapshot.ch (engine-build/changes, after web2js's)
 tex banner       TeX 3.141592653 (TeX Live 2026)
 TEXMFDIST        /usr/local/texlive/tl/texmf-dist
