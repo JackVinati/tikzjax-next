@@ -7,10 +7,12 @@ else to install, nothing is uploaded and nothing is fetched. It works offline, o
 and iPad, and needs Obsidian 1.7.2 or later.
 
 It is a fork of [artisticat1/obsidian-tikzjax](https://github.com/artisticat1/obsidian-tikzjax),
-which had not been updated since 2022. Version 0.3.0 brings every package and library up to TeX Live
-2026, and `main.js` small enough for Obsidian Sync Standard to copy. A new diagram goes to the engine as soon as
-it comes into view, and skips a preamble an earlier diagram has already compiled. Labels in Chinese,
-Greek, Cyrillic and other scripts are drawn as well.
+which had not been updated since 2022. Version 0.4.0 draws what earlier ones left out: the bonds in
+chemfig's reaction schemes, the frames in a `forest` or a matrix, `patterns`, `\mathfrak` and `\mathscr`.
+Every package and library is the one of TeX Live 2026, and `main.js` is small enough for Obsidian Sync
+Standard to copy. A new diagram goes to the engine as soon as it comes into view, and skips a preamble an
+earlier diagram has already compiled. Labels in Chinese, Greek, Cyrillic and other scripts are drawn as
+well.
 
 <div align="center">
 
@@ -33,9 +35,30 @@ Greek, Cyrillic and other scripts are drawn as well.
 
 <img src="docs/images/examples.png" width="640" alt="Five diagrams on a white card: an electrical circuit with a resistor, a capacitor, a coil and a battery; a Feynman diagram; a plotted parabola crossing a straight line; a commutative square; a small molecule, H3C bonded to OH">
 
-Five of the plugin's test diagrams, as 0.3.0 draws them.
+Five of the plugin's test diagrams.
 
 </div>
+
+## 0.4.0
+
+**Diagrams that came out with pieces missing are drawn whole.**
+
+<div align="center">
+
+<img src="docs/images/before-after-0.4.0.png" width="640" alt="The same three diagrams drawn by 0.3.0 and by 0.4.0. A reaction: 0.3.0 has only the letters and the arrow, 0.4.0 the two benzene rings too. A tree of numbers: 0.4.0 has a frame round each. A bar chart: 0.4.0 fills the bars with hatching and dots, puts caps on the error bars and samples in the legend">
+
+</div>
+
+- **A picture inside a picture has its lines.** Before, the text of a node and the cells of a matrix lost
+  them. That was the bonds in a `\schemestart` and in a `\chemfig` in a node, `for tree={draw}` in a
+  `forest`, `nodes={draw}` in a matrix or a `tikzcd`, the arrows of a `tikzcd` in a node, the caps of error
+  bars, black lines in a legend, and what `\spy` enlarges.
+- **`patterns` and `patterns.meta` work**, in a PDF export and in a saved SVG too.
+- **`\mathfrak` and `\mathscr` work**, and so does `\EuScript`.
+
+I drew the 5,665 examples from the packages' manuals again, with 0.3.0 and with 0.4.0: none that drew
+before stopped. The diagrams this can change are compiled once more after the update, the next time they are
+shown, and the others come from the cache. The [changelog](CHANGELOG.md) has the details.
 
 ## 0.3.0
 
@@ -548,8 +571,8 @@ nodes and in the cells of a matrix, chemfig's reaction schemes, `patterns` and `
 My iPhone is an iPhone 16 Pro on iOS 27.0.1, with Obsidian 1.14.5. On it I have checked that 0.1.5
 and 0.2.0 load and render and that Settings opens, and with 0.1.5 that a diagram still compiling
 when you switch away from the app finishes when you come back, instead of failing with a timeout.
-0.2.1's betas, 0.2.7 and 0.3.0's beta, with Obsidian 1.15.1, load and render on it too, and the
-diagnostics view's Copy button copies its text. The phone figures on this page are read off that
+0.2.1's betas, 0.2.7, 0.3.0's beta and 0.4.0's, with Obsidian 1.15.1, load and render on it too, patterns
+and `\mathscr` included, and the diagnostics view's Copy button copies its text. The phone figures on this page are read off that
 view. With 0.2.0 I also timed diagrams with Lockdown Mode on and off ([Questions](#lockdown-mode)).
 The iPad runs the same build; I have not checked it separately. 0.2.1's engine uses only WebAssembly
 1.0, as 0.2.0's did, so it compiles in the same WebViews as before, iOS 14.5's among them; a check
@@ -564,9 +587,9 @@ with Safari on a Mac.
 
 ## Tests
 
-Every push to main, every pull request and every release runs the same checks: over 1,800 unit
+Every push to main, every pull request and every release runs the same checks: over 1,900 unit
 tests, the community store's lint rules, type checks with two versions of TypeScript, a check that
-the plugin makes no network requests, and all 51 TeX test diagrams through the real engine. Each
+the plugin makes no network requests, and all 57 TeX test diagrams through the real engine. Each
 has to give, byte for byte, the DVI, transcript and SVG recorded for it (or, where none was
 recorded, none), so an engine change cannot alter any of them unnoticed. Each test diagram, and 33
 cases written to break saved preambles, must also come out the same, byte for byte, when it starts
@@ -586,7 +609,7 @@ sources, and a weekly job rebuilds it and checks that it matches the copy in the
 
 <div align="center">
 
-<img src="docs/images/roadmap-0.3.0.svg" width="640" alt="Four steps down a vertical line: 0.1.0 to 0.2.0, seven releases from 1 September to 13 October 2026, released; 0.2.1 to 0.2.7, faster new diagrams, Unicode labels and fixes, released; 0.3.0, TeX Live 2026 and a smaller main.js, this release; then features one at a time, chosen in Discussions. The first three dots are filled, the last is open">
+<img src="docs/images/roadmap-0.4.0.svg" width="640" alt="Five steps down a vertical line: 0.1.0 to 0.2.0, seven releases from 1 September to 13 October 2026, released; 0.2.1 to 0.2.7, faster new diagrams, Unicode labels and fixes, released; 0.3.0, TeX Live 2026 and a smaller main.js, released; 0.4.0, whole reaction schemes, patterns, \mathfrak and \mathscr, this release; then features one at a time, chosen in Discussions. The first four dots are filled, the last is open">
 
 </div>
 
@@ -597,8 +620,10 @@ change with what people ask for.
 - **0.2.1 to 0.2.7: shorter waits for new diagrams.** No wait before a new diagram goes to the engine,
   a third less time in TeX, saved preambles that later diagrams start from, kept across restarts, a
   second engine on a computer, labels in other scripts (see [0.2.1](#021)), and fixes.
-- **0.3.0: TeX Live 2026.** This release: newer packages, and a `main.js` of less than half the size
-  (see [0.3.0](#030)).
+- **0.3.0: TeX Live 2026.** Newer packages, and a `main.js` of less than half the size (see
+  [0.3.0](#030)).
+- **0.4.0: what was missing from the picture.** This release: pictures in pictures with their lines,
+  patterns, `\mathfrak` and `\mathscr` (see [0.4.0](#040)).
 - **After that, features one at a time**, chosen in Discussions: `![[file.tex]]` embeds rendered in
   place (planned, [issue #1](https://github.com/JackVinati/tikzjax-next/issues/1)), `.sty` and
   `.csv` files from the vault, Copy as PNG and syntax highlighting in `tikz` blocks. Labels in other
