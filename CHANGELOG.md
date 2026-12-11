@@ -3,7 +3,7 @@
 What changed in each release, newest first. The release workflow puts a version's section at the
 top of its notes on GitHub, and will not publish a version that has none.
 
-## 0.3.0 — unreleased
+## 0.3.0-beta.1 — 2026-12-11
 
 Some diagrams are compiled once more after the update, the next time they are shown:
 
