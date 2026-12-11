@@ -15,7 +15,7 @@ import { linesOf } from '../note/lines';
 import { attachmentOver, KeptSource } from './kept-source';
 import type { QueueTimers, RenderQueue } from '../queue/queue';
 import type { DiagramCache } from '../cache';
-import { drawnWithoutAFile } from '../cache/drawn-without';
+import { drawnWithError } from '../cache/drawn-with-error';
 import type { Budgets } from '../types';
 import type { PreambleService } from '../preamble/vault';
 
@@ -334,7 +334,7 @@ export async function renderedMarkup(
 	}
 	// One a block would draw again before showing it is not handed out either (D46): Finalize would
 	// write it into the vault for good, without the package the engine has now.
-	if (!artifact || drawnWithoutAFile(artifact, deps.host.id)) return null;
+	if (!artifact || drawnWithError(artifact, deps.host.id)) return null;
 	return { markup: standaloneMarkup(artifact), colors: spec.options.presentation.colors ?? 'adapt' };
 }
 

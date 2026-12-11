@@ -271,10 +271,12 @@ async function finalizeNote(app: App, file: TFile, deps: CommandDeps): Promise<v
 		const said = [
 			finalized === spans.length
 				? `Finalized ${finalized} diagram(s).`
-				: finalized + refused === spans.length
+				: written.length + refused === spans.length
 					? `Finalized ${finalized} of ${spans.length}.`
 					: `Finalized ${finalized} of ${spans.length}; the rest have not been rendered yet.`,
 		];
+		// Written as attachments, and then not found in the note again where they were.
+		if (finalized < written.length) said.push('The note changed meanwhile: run it again for the rest.');
 		if (refused > 0)
 			said.push(`Left ${refused} as written: the source cannot be kept in a comment there.`);
 		new Notice(said.join(' '));

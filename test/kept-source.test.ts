@@ -18,11 +18,15 @@ const PLAIN = `Before\n\n${FENCE}\n\nAfter\n`;
 const FINALIZED = finalizeBlock(PLAIN, findTikzBlocks(PLAIN)[0] as TikzBlockSpan, 'a.svg');
 
 /** A block handed to the processor as Live Preview does, in a note the test can go on editing. */
-function livePreview(note: string, files: Record<string, string> = { 'a.svg': '<svg/>' }) {
+function livePreview(
+	note: string,
+	files: Record<string, string> = { 'a.svg': '<svg/>' },
+	widget = 'cm-embed-block',
+) {
 	const app = fakeApp(files);
 	const { deps, seen, timers } = processorDeps({}, app);
 	const now: { section: MarkdownSectionInformation | null } = { section: livePreviewWidget(note).section };
-	const el = document.body.createDiv();
+	const el = document.body.createDiv({ cls: widget }).createDiv();
 	const parent = new Component();
 	parent.load();
 	const ctx = {
@@ -37,6 +41,11 @@ function livePreview(note: string, files: Record<string, string> = { 'a.svg': '<
 		seen,
 		timers,
 		app,
+		/** Live Preview gives the widget it has to the first block of `text`, for the cursor moving. */
+		moved: (text: string) => {
+			now.section = livePreviewWidget(text).section;
+			document.dispatchEvent(new Event('selectionchange'));
+		},
 		/** The note becomes `text`, as by typing, and Live Preview keeps the widget it has. */
 		edit: (text: string | null) => {
 			now.section = text === null ? null : livePreviewWidget(text).section;
@@ -82,6 +91,38 @@ describe('a finalized block in Live Preview', () => {
 		block.edit(PLAIN);
 		block.timers.advance(1000);
 		await turns();
+		expect(block.seen).toHaveLength(1);
+	});
+
+	it('is drawn where Live Preview gives its widget to an unfinalized copy of the block', async () => {
+		// The cursor in the finalized fence, which then shows as text: no edit, and the copy below it has
+		// the same code.
+		const block = livePreview(FINALIZED);
+		block.moved(PLAIN);
+		block.timers.advance(1000);
+		await turns();
+		expect(kept(block.el)).toBeNull();
+		expect(block.seen).toHaveLength(1);
+	});
+
+	it('is drawn in Reading view, which hands over no fence that is in a comment', async () => {
+		const block = livePreview(FINALIZED, { 'a.svg': '<svg/>' }, 'el-pre');
+		await turns();
+		expect(kept(block.el)).toBeNull();
+		expect(block.seen).toHaveLength(1);
+	});
+
+	it('follows the attachment as it is renamed, and is drawn once it is deleted', async () => {
+		const block = livePreview(FINALIZED);
+		block.app.files.set('b.svg', '<svg/>');
+		block.edit(FINALIZED.replace('a.svg', 'b.svg'));
+		block.timers.advance(1000);
+		expect(kept(block.el)).toBe('TikZ source of b.svg');
+		block.app.files.delete('b.svg');
+		block.app.edited();
+		block.timers.advance(1000);
+		await turns();
+		expect(kept(block.el)).toBeNull();
 		expect(block.seen).toHaveLength(1);
 	});
 

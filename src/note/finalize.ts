@@ -35,8 +35,9 @@
  *
  * A region directly under a line of text, with no blank line between, is left as it is. In
  * CommonMark an embed and a `%%` line do not interrupt a paragraph, but Obsidian's do: checked in
- * 1.15.1 (internal/DECISIONS.md D48), where neither form shows any of the TeX. A blank line added to
- * be safe could not be taken back by un-finalize, which would not know who wrote it.
+ * 1.15.1 (internal/DECISIONS.md D48), where neither form shows any of the TeX. They do not interrupt a
+ * footnote's definition, so a block directly under one is refused. A blank line added to be safe could
+ * not be taken back by un-finalize, which would not know who wrote it.
  *
  * OFFSETS ARE INVALIDATED BY ANY EDIT. `findTikzBlocks` returns spans against the text it was
  * given; a caller finalizing several blocks must either work back-to-front through the array or
@@ -108,7 +109,8 @@ export interface TikzBlockSpan {
 //    alternative — counting `%%` tokens anywhere — is actively wrong, because `%%` is an ordinary
 //    double comment in TeX and appears inside real tikz sources.
 //  * An HTML COMMENT is read when `<!--` starts its line, and ends at the first `-->`, fences or
-//    not, as in Obsidian. One that starts in the middle of a line is not read as one.
+//    not, as in Obsidian. One that starts in the middle of a line is not read as one, nor one four
+//    columns in, which is indented code, unless it is in a list item.
 //  * An UNCLOSED `%%` comments the rest of the note, which is what Obsidian renders. A block after
 //    a stray `%%` line is therefore not reported: it does not render, so it has nothing to
 //    finalize.
@@ -157,6 +159,8 @@ function wrapperFor(fenceText: string): Wrapper | null {
 }
 /** A wiki embed alone on its line. Markdown-style `![](x.svg)` is not written by us, so not read. */
 const EMBED_LINE = /^[ \t]*!\[\[[^\]]+\]\][ \t]*$/;
+/** An embed of an SVG, with a size or an alias or without. */
+const SVG_EMBED = /\.svg[ \t]*(?:[|#][^\]]*)?\]\][ \t]*$/i;
 
 // -------------------------------------------------------------------------------------------
 // Lines
@@ -538,8 +542,10 @@ function scan(noteText: string): ScannedBlock[] {
 				i = region.nextLine;
 				continue;
 			}
-			i = skipHtmlComment(lines, i);
-			continue;
+			if (columnAfter(leadingWhitespace(line.text)) < 4 || isInListItem(lines, i)) {
+				i = skipHtmlComment(lines, i);
+				continue;
+			}
 		}
 
 		i++;
@@ -577,6 +583,10 @@ function matchFinalizedRegion(lines: Line[], openLine: number): FinalizedMatch |
 
 	const wrapper = [PERCENT, HTML].find((w) => w.openLine.test(lines[openLine]?.text ?? ''));
 	if (!wrapper) return null;
+	// Finalize embeds an SVG. Someone's own photo over their own commented-out diagram is neither's to
+	// take away, as un-finalize would. A `%%` region has been read with any embed since 0.1.0, and one
+	// whose attachment was converted to a PNG is still un-finalized.
+	if (wrapper === HTML && !SVG_EMBED.test(embed.text)) return null;
 
 	const fenceLine = lines[openLine + 1];
 	if (!fenceLine) return null;
@@ -633,11 +643,24 @@ function skipComment(lines: Line[], openLine: number): number {
 function skipHtmlComment(lines: Line[], openLine: number): number {
 	for (let j = openLine; j < lines.length; j++) {
 		const text = lines[j]?.text ?? '';
-		// On the opening line, only past the marker: `<!-->` is an open comment.
-		const from = j === openLine ? text.indexOf('<!--') + 4 : 0;
+		// `<!-->` and `<!--->` are whole comments in Reading view, as in HTML.
+		const from = j === openLine ? text.indexOf('<!--') + 2 : 0;
 		if (text.includes('-->', from)) return j + 1;
 	}
 	return lines.length;
+}
+
+/** Whether an indented line belongs to a list item above it, by the lines less indented than it. */
+function isInListItem(lines: Line[], index: number): boolean {
+	let limit = columnAfter(leadingWhitespace(lines[index]?.text ?? ''));
+	for (let j = index - 1; j >= 0 && limit > 0; j--) {
+		const text = lines[j]?.text ?? '';
+		const column = columnAfter(leadingWhitespace(text));
+		if (text.trim() === '' || column >= limit) continue;
+		if (ITEM_START.test(text)) return true;
+		limit = column;
+	}
+	return false;
 }
 
 // -------------------------------------------------------------------------------------------
@@ -645,8 +668,9 @@ function skipHtmlComment(lines: Line[], openLine: number): number {
 
 /**
  * Whether `finalizeBlock` will take the block. It does not when the TeX has both `%%` and `-->` in it,
- * when the fence is never closed, or when what stands above would take the region in: an unclosed
- * fence on a list item's marker line runs on into an HTML comment under it, though not into a `%%`.
+ * when the fence is never closed, or when what stands above would take the region in: a footnote's
+ * definition, or an unclosed fence on a list item's marker line, which runs on into an HTML comment
+ * under it, though not into a `%%`.
  */
 export function canFinalize(noteText: string, span: TikzBlockSpan): boolean {
 	try {
@@ -681,6 +705,15 @@ export function finalizeBlock(noteText: string, span: TikzBlockSpan, attachmentN
 	if (!wrapper) {
 		throw new Error('tikz finalize: the TeX has both %% and --> in it, so no comment can hold it');
 	}
+	// The embed would be taken into the footnote, and the comment's end left to open one over the note.
+	const above =
+		noteText
+			.slice(0, Math.max(0, span.start - 1))
+			.split('\n')
+			.pop() ?? '';
+	if (/^[ \t]*\[\^[^\]]+\]:/.test(above)) {
+		throw new Error('tikz finalize: the block is directly under a footnote, which would take it in');
+	}
 	const eol = eolWithin(noteText, span);
 	const indent = leadingWhitespace(fenceText);
 
@@ -696,7 +729,10 @@ export function finalizeBlock(noteText: string, span: TikzBlockSpan, attachmentN
 	// Nothing is inserted before the region, not even a blank line: see this file's header.
 	const out = noteText.slice(0, span.start) + region + noteText.slice(span.end);
 	const end = span.start + region.length;
-	if (!findTikzBlocks(out).some((b) => b.finalized && b.start === span.start && b.end === end)) {
+	// Up to the region's end, since the scanner never looks back.
+	if (
+		!findTikzBlocks(out.slice(0, end)).some((b) => b.finalized && b.start === span.start && b.end === end)
+	) {
 		throw new Error('tikz finalize: the block could not be found again where it is, so not undone');
 	}
 	return out;

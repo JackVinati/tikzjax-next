@@ -475,6 +475,11 @@ describe('a block whose TeX has %% in it', () => {
 		const span = only(findTikzBlocks(text));
 		expect(canFinalize(text, span)).toBe(false);
 		expect(() => finalizeBlock(text, span, 'a.svg')).toThrow(/found again/);
+		// Directly under a footnote, which the embed and the comment's opening would become part of.
+		const footnote = note(['Text[^1].', '', '[^1]: A note.', ...fence, '', 'After']);
+		expect(canFinalize(footnote, only(findTikzBlocks(footnote)))).toBe(false);
+		const apart = note(['[^1]: A note.', '', ...fence]);
+		expect(canFinalize(apart, only(findTikzBlocks(apart)))).toBe(true);
 		// And a fence that is never closed, which used to stop Finalize for the whole note.
 		const open = note(['```tikz', '\\draw (0,0);']);
 		expect(canFinalize(open, only(findTikzBlocks(open)))).toBe(false);
@@ -496,6 +501,30 @@ describe('findTikzBlocks: HTML comments', () => {
 			const text = note([...comment, ...fence, '']);
 			expect(sliceOf(text, only(findTikzBlocks(text))), comment.join(' | ')).toBe(note(fence));
 		}
+	});
+
+	it('does not take indented code for one, but does in a list item', () => {
+		// Four columns in, `<!--` is code, and the diagrams after it render.
+		for (const indent of ['    ', '\t']) {
+			const code = note(['Put this in:', '', `${indent}<!-- begin`, '', ...fence, '']);
+			expect(findTikzBlocks(code), JSON.stringify(indent)).toHaveLength(1);
+			const list = note(['- item', `${indent}- nested`, '', `${indent}  <!-- begin`, '', ...fence, '']);
+			expect(findTikzBlocks(list), JSON.stringify(indent)).toEqual([]);
+		}
+	});
+
+	it('takes <!--> and <!---> for whole comments, as Reading view does', () => {
+		for (const comment of ['<!-->', '<!--->', '<!---->'])
+			expect(findTikzBlocks(note([comment, '', ...fence, ''])), comment).toHaveLength(1);
+	});
+
+	it('leaves alone an embed of something else over a commented-out diagram', () => {
+		for (const embed of ['![[photo.png|300]]', '![[Lecture 3.pdf#page=4]]', '![[note]]'])
+			expect(findTikzBlocks(note([embed, '<!--', ...fence, '-->', ''])), embed).toEqual([]);
+		for (const embed of ['![[a.svg|300]]', '![[img/A b.SVG]]'])
+			expect(findTikzBlocks(note([embed, '<!--', ...fence, '-->', '']))[0]?.finalized, embed).toBe(
+				true,
+			);
 	});
 
 	it('takes an unclosed one to hide the rest of the note', () => {
